@@ -1,0 +1,55 @@
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
+
+# Proyecto: prototipo de matrícula y turnos ANT
+
+Hackathon con entrega el martes 8 de diciembre de 2026 a las 7:00. Seis personas trabajan en
+ramas separadas; **solo Saray mergea a `main`**. Plan completo: documento "Plan de trabajo v2".
+Investigación, SRS y casos de abuso (MA-01…MA-09): repo `ant-sistema`.
+
+## Reglas para personas y agentes
+
+1. **Escribe solo en las carpetas de tu dueño** (tabla de abajo). Si necesitas algo fuera, pídeselo a su dueño.
+2. **Un módulo usa a otro solo por su puerto:** `import { turnos } from "@/lib/turnos"`. Nunca importes
+   archivos internos de otro módulo ni leas sus tablas.
+3. **`lib/contracts/` está congelado.** Solo Saray agrega cosas; nunca se renombra ni se borra.
+4. **El stub nunca desaparece:** reemplaza la implementación de `lib/<módulo>/index.ts` sin cambiar firmas.
+5. **Rutas:** envuelve cada handler con `conErrores()` de `@/lib/contracts/http`, valida la entrada con
+   los esquemas Zod de `@/lib/contracts` y lanza `ErrorDominio` con un código de `CODIGOS`.
+6. **Todo deja rastro:** cada cambio llama a `audit.emit`, sin cédula ni placa en claro.
+7. **Las páginas no importan `lib/db`:** leen datos llamando a la API (`lib/api/cliente.ts`).
+8. **Fecha:** usa `hoy()` / `hoyISO()` de `@/lib/contracts`, nunca `new Date()` para lógica de negocio.
+9. **Solo datos ficticios**, desde `lib/contracts/seed.ts`.
+10. **Antes de un PR:** `git merge origin/main` y `pnpm check` en verde. Commits con prefijo del módulo:
+    `turnos: reserva atómica de cupos`.
+
+## Dueños
+
+| Persona | Carpetas y archivos |
+| --- | --- |
+| Saray | `app/layout.tsx`, `app/(publico)/**`, `app/(ciudadano)/**`, `app/staff/layout.tsx`, `app/staff/page.tsx`, `app/staff/ingresar/**`, `app/api/salud/**`, `components/**`, `lib/api/**`, `lib/mocks/**`, `lib/contracts/**`, `lib/db/**`, `lib/utils.ts`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `docker-compose.yml`, `Dockerfile`, `drizzle.config.ts`, `next.config.ts`, `scripts/db/**`, `.github/**`, `README.md`, `AGENTS.md` |
+| Carlos | `proxy.ts`, `app/api/auth/**`, `app/api/excepciones/**`, `app/api/rtv/**`, `lib/identity/**`, `lib/excepciones/**`, `lib/rtv/**`, `app/staff/rtv/**`, `app/staff/excepciones/**` |
+| Alexander | `app/api/turnos/**`, `lib/turnos/**`, `app/staff/turnos/**`, `scripts/concurrencia.ts` |
+| Alexander T. | `app/api/pagos/**`, `lib/pagos/**`, `lib/externos/**`, `app/staff/pagos/**` |
+| Pablo | `app/api/tramites/**`, `app/api/registro/**`, `app/api/integracion/**`, `lib/tramites/**`, `lib/registro/**`, `lib/integracion/**`, `app/staff/ventanilla/**`, `app/staff/historico/**`, `app/staff/integracion/**`, `app/documentos/**` |
+| Kenned | `app/api/auditoria/**`, `app/api/privacidad/**`, `lib/audit/**`, `lib/antifraude/**`, `lib/conciliacion/**`, `lib/privacidad/**`, `app/staff/auditoria/**`, `app/staff/privacidad/**` |
+
+Cada módulo con base tiene `schema.ts` (su `pgSchema`), `seed.ts` (sus datos) y, si necesita triggers,
+`sql/*.sql`. Esquemas: `identidad` (Carlos, incluye excepciones), `rtv` (Carlos), `turnos` (Alexander),
+`pagos` (Alexander T., incluye simuladores), `tramites`, `registro`, `integracion` (Pablo) y
+`auditoria` (Kenned, incluye antifraude y LOPDP).

@@ -1,0 +1,39 @@
+# Sistema ANT · matrícula y turnos
+
+Prototipo de hackathon: una sola puerta para matricular un vehículo. Prevalidación unificada,
+pago antes del turno, cupos exactos con QR de un solo uso, RTV, cierre con el registro nacional
+(puerto intercambiable con el legado SUIT y cola de contingencia), bitácora encadenada y
+conciliación diaria. Investigación y SRS: repo `ant-sistema`.
+
+Stack: Next.js 16 (App Router) · shadcn/ui · Drizzle ORM · PostgreSQL 17 en Docker.
+
+## Arranque
+
+Requisitos: Docker Desktop, Node 22.13 o superior (recomendado 24) y pnpm
+(`npm i -g pnpm`; en Windows `corepack enable` suele fallar por permisos).
+
+```bash
+pnpm install
+cp .env.example .env
+pnpm db:reset   # borra y levanta PostgreSQL, aplica esquemas y carga datos
+pnpm dev        # http://localhost:3000  ·  prueba: http://localhost:3000/api/salud
+```
+
+## Comandos
+
+| Comando | Qué hace |
+| --- | --- |
+| `pnpm db:up` | Levanta solo PostgreSQL (puerto 5434) |
+| `pnpm db:push` | Aplica los `lib/*/schema.ts` y luego los `lib/*/sql/*.sql` |
+| `pnpm db:seed` | Ejecuta el `seed.ts` de cada módulo |
+| `pnpm db:reset` | Borra el volumen y hace up, push y seed |
+| `pnpm check` | Lint, tipos y build. Obligatorio antes de cada PR |
+| `pnpm demo` | `db:reset` y luego base y app en contenedores (`docker compose --profile app up --build`) |
+
+## Datos de demo
+
+- OTP de ciudadanos: `123456`. Personal: contraseña `demo1234` más OTP.
+- Ciudadana principal: Ana Demo, cédula `1700000019`.
+- Placas y caso de cada una: `lib/contracts/seed.ts`. `DEMO_FECHA=2026-06-15`.
+
+Reglas de trabajo y dueños de carpetas: [`AGENTS.md`](AGENTS.md).

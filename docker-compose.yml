@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ant
+      POSTGRES_PASSWORD: ant
+      POSTGRES_DB: ant
+      TZ: America/Guayaquil
+    ports:
+      - "5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ant -d ant"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    profiles: ["app"]
+    build: .
+    environment:
+      DATABASE_URL: postgres://ant:ant@db:5432/ant
+      SESSION_SECRET: demo-session-secret-cambiar-0000000000
+      QR_SECRET: demo-qr-secret-cambiar-00000000000000
+      VAULT_KEY: ZGVtby12YXVsdC1rZXktMzItYnl0ZXMtLTAwMDAwMDA=
+      DEMO_FECHA: "2026-06-15"
+      MODO_INTEGRACION: legado
+      TZ: America/Guayaquil
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
