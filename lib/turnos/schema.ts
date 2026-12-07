@@ -56,8 +56,8 @@ export const turnosTabla = turnosSchema.table(
     check("turnos_servicio_valido", sql`${table.servicio} IN ('rtv', 'ventanilla')`),
     check("turnos_estado_valido", sql`${table.estado} IN ('vigente', 'cancelado', 'consumido')`),
     check("turnos_reprogramaciones_positivas", sql`${table.reprogramaciones} >= 0`),
-    uniqueIndex("turnos_tramite_vigente_idx")
-      .on(table.tramiteId)
+    uniqueIndex("turnos_placa_vigente_idx")
+      .on(table.placa)
       .where(sql`${table.estado} = 'vigente'`),
   ],
 );

@@ -13,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { SEDES, type Turno } from "@/lib/contracts";
+import { SEDES, hoyISO, type Turno } from "@/lib/contracts";
 
 async function pedir<T>(ruta: string): Promise<T> {
   const res = await fetch(ruta);
@@ -30,6 +30,7 @@ interface FilaTablero {
   sede: string;
   servicio: Turno["servicio"];
   capacidadHoy: number;
+  capacidadFranja: number;
   libresHoy: number;
   esperaMin: number;
   proximoLibre: string | null;
@@ -70,6 +71,74 @@ const VARIANTE_ESTADO: Record<Turno["estado"], "default" | "secondary" | "outlin
 };
 
 const nombreSede = (id: string) => SEDES.find((sede) => sede.id === id)?.nombre ?? id;
+
+function EditorCapacidad({
+  fila,
+  fecha,
+  onGuardado,
+}: {
+  fila: FilaTablero;
+  fecha: string;
+  onGuardado: () => void;
+}) {
+  const [valor, setValor] = useState(String(fila.capacidadFranja));
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const guardar = async () => {
+    setGuardando(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/turnos/capacidad", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          sedeId: fila.sedeId,
+          fecha,
+          servicio: fila.servicio,
+          capacidad: Number(valor),
+        }),
+      });
+      const datos = await res.json().catch(() => null);
+      if (!res.ok) {
+        const mensaje = (datos as { error?: { mensaje?: string } } | null)?.error?.mensaje;
+        throw new Error(mensaje ?? "No se pudo actualizar la capacidad");
+      }
+      onGuardado();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo actualizar la capacidad");
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <form
+      className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void guardar();
+      }}
+    >
+      <label className="text-xs text-muted-foreground" htmlFor={`cap-${fila.sedeId}-${fila.servicio}`}>
+        Capacidad por franja
+      </label>
+      <input
+        id={`cap-${fila.sedeId}-${fila.servicio}`}
+        type="number"
+        min={1}
+        max={500}
+        value={valor}
+        onChange={(e) => setValor(e.target.value)}
+        className="h-8 w-20 rounded border bg-background px-2 text-sm tabular-nums"
+      />
+      <Button type="submit" size="sm" variant="outline" disabled={guardando}>
+        {guardando ? "Guardando…" : "Guardar"}
+      </Button>
+      {error && <span className="text-xs text-destructive">{error}</span>}
+    </form>
+  );
+}
 
 export default function TurnosYSedes() {
   const [tablero, setTablero] = useState<Tablero | null>(null);
@@ -148,21 +217,28 @@ export default function TurnosYSedes() {
               <CardTitle>{fila.sede}</CardTitle>
               <CardDescription>{ETIQUETA_SERVICIO[fila.servicio]}</CardDescription>
             </CardHeader>
-            <CardContent className="grid grid-cols-3 gap-3 text-sm">
-              <div>
-                <p className="text-muted-foreground">Cupos</p>
-                <p className="text-lg font-semibold tabular-nums">
-                  {fila.libresHoy}/{fila.capacidadHoy}
-                </p>
+            <CardContent className="text-sm">
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <p className="text-muted-foreground">Cupos</p>
+                  <p className="text-lg font-semibold tabular-nums">
+                    {fila.libresHoy}/{fila.capacidadHoy}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground">Espera</p>
+                  <p className="text-lg font-semibold tabular-nums">{fila.esperaMin} min</p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground">Próximo</p>
+                  <p className="text-lg font-semibold tabular-nums">{fila.proximoLibre ?? "—"}</p>
+                </div>
               </div>
-              <div>
-                <p className="text-muted-foreground">Espera</p>
-                <p className="text-lg font-semibold tabular-nums">{fila.esperaMin} min</p>
-              </div>
-              <div>
-                <p className="text-muted-foreground">Próximo</p>
-                <p className="text-lg font-semibold tabular-nums">{fila.proximoLibre ?? "—"}</p>
-              </div>
+              <EditorCapacidad
+                fila={fila}
+                fecha={dia?.fecha ?? hoyISO()}
+                onGuardado={() => void cargar()}
+              />
             </CardContent>
           </Card>
         ))}

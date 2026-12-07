@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, lte, sql } from "drizzle-orm";
+import { and, asc, eq, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
+import { antifraude } from "@/lib/antifraude";
 import { audit } from "@/lib/audit";
 import {
   ErrorDominio,
@@ -39,6 +40,20 @@ export const SlotsQuerySchema = z.object({
 
 export const ReprogramarSchema = z.object({ slotId: z.string().min(1, "Horario requerido") });
 
+export const CapacidadSchema = z.object({
+  sedeId: z.string().min(1, "Sede requerida"),
+  fecha: FechaSchema,
+  servicio: Servicio,
+  capacidad: z.number().int().min(1).max(500),
+});
+
+export interface ContextoReserva {
+  ip?: string;
+  deviceId?: string;
+  cedula?: string;
+  sinAntifraude?: boolean;
+}
+
 export const ListaEsperaSchema = z.object({
   sedeId: z.string().min(1, "Sede requerida"),
   fecha: FechaSchema,
@@ -54,6 +69,7 @@ export interface FilaTablero {
   sede: string;
   servicio: Turno["servicio"];
   capacidadHoy: number;
+  capacidadFranja: number;
   libresHoy: number;
   esperaMin: number;
   proximoLibre: string | null;
@@ -227,20 +243,75 @@ export async function listarSlots(input: z.infer<typeof SlotsQuerySchema>): Prom
     .map(aSlot);
 }
 
+export async function actualizarCapacidad(
+  input: z.infer<typeof CapacidadSchema>,
+  actorId: string,
+): Promise<Slot[]> {
+  const sede = SEDES.find((s) => s.id === input.sedeId);
+  if (!sede) throw new ErrorDominio("RECURSO_NO_ENCONTRADO", "Sede no encontrada");
+  if (!sede.servicios.includes(input.servicio)) {
+    throw new ErrorDominio("VALIDACION_INVALIDA", "La sede no atiende ese servicio");
+  }
+  validarFechaNoPasada(input.fecha);
+
+  const filas = await asegurarSlots(sede, input.fecha, input.servicio);
+  const ocupadosMaximos = filas.reduce((max, fila) => Math.max(max, fila.ocupados), 0);
+  if (input.capacidad < ocupadosMaximos) {
+    throw new ErrorDominio(
+      "VALIDACION_INVALIDA",
+      `La capacidad no puede ser menor a los ${ocupadosMaximos} turnos ya reservados`,
+    );
+  }
+
+  await db
+    .update(slots)
+    .set({ capacidad: input.capacidad })
+    .where(
+      and(
+        eq(slots.sedeId, input.sedeId),
+        eq(slots.fecha, input.fecha),
+        eq(slots.servicio, input.servicio),
+      ),
+    );
+
+  await audit.emit({
+    tipo: "turno.capacidad_actualizada",
+    actor: actorId,
+    datos: {
+      sedeId: input.sedeId,
+      fecha: input.fecha,
+      servicio: input.servicio,
+      capacidad: input.capacidad,
+    },
+  });
+
+  return listarSlots(input);
+}
+
 export async function reservar(
   input: z.infer<typeof ReservarTurno>,
   actorId: string,
+  contexto: ContextoReserva = {},
 ): Promise<TurnoConQR> {
   const tramite = await tramites.get(input.tramiteId);
   if (!tramite) throw new ErrorDominio("RECURSO_NO_ENCONTRADO", "Trámite no encontrado");
   if (tramite.estado === "turno_reservado") {
     throw new ErrorDominio("TURNO_DUPLICADO", "Este trámite ya tiene un turno vigente");
   }
-  if (tramite.estado !== "pagado") {
-    throw new ErrorDominio("TRANSICION_INVALIDA", "El turno se reserva solo con el trámite pagado");
+  if (tramite.estado !== "pagado" || !(await pagos.estaPagado(input.tramiteId))) {
+    throw new ErrorDominio("PAGO_NO_VERIFICADO", "El turno se reserva solo con el pago verificado");
   }
-  if (!(await pagos.estaPagado(input.tramiteId))) {
-    throw new ErrorDominio("PAGO_NO_VERIFICADO", "El pago aún no está verificado");
+
+  if (!contexto.sinAntifraude) {
+    const evaluacion = await antifraude.evaluar({
+      accion: "reserva",
+      ip: contexto.ip ?? "127.0.0.1",
+      deviceId: contexto.deviceId,
+      cedula: contexto.cedula,
+    });
+    if (!evaluacion.permitido) {
+      throw new ErrorDominio("LIMITE_TASA_EXCEDIDO", "Demasiadas reservas seguidas; intenta más tarde");
+    }
   }
 
   const prevalidacion = await pagos.prevalidar(input.tramiteId);
@@ -262,12 +333,18 @@ export async function reservar(
   validarFechaNoPasada(slot.fecha);
   validarHoraDeHoy(slot.fecha, slot.hora);
 
+  const placa = tramite.placa.trim().toUpperCase();
   const [vigente] = await db
     .select({ id: turnosTabla.id })
     .from(turnosTabla)
-    .where(and(eq(turnosTabla.tramiteId, input.tramiteId), eq(turnosTabla.estado, "vigente")))
+    .where(
+      and(
+        or(eq(turnosTabla.tramiteId, input.tramiteId), eq(turnosTabla.placa, placa)),
+        eq(turnosTabla.estado, "vigente"),
+      ),
+    )
     .limit(1);
-  if (vigente) throw new ErrorDominio("TURNO_DUPLICADO", "Este trámite ya tiene un turno vigente");
+  if (vigente) throw new ErrorDominio("TURNO_DUPLICADO", "Este vehículo ya tiene un turno vigente");
 
   const ahora = hoy();
   const turnoId = randomUUID();
@@ -287,7 +364,7 @@ export async function reservar(
       await tx.insert(turnosTabla).values({
         id: turnoId,
         tramiteId: input.tramiteId,
-        placa: tramite.placa,
+        placa,
         municipioId: tramite.municipioId,
         slotId: slot.id,
         sedeId: slot.sedeId,
@@ -304,7 +381,7 @@ export async function reservar(
     });
   } catch (e) {
     if (esConflictoUnico(e)) {
-      throw new ErrorDominio("TURNO_DUPLICADO", "Este trámite ya tiene un turno vigente");
+      throw new ErrorDominio("TURNO_DUPLICADO", "Este vehículo ya tiene un turno vigente");
     }
     throw e;
   }
@@ -420,6 +497,8 @@ export async function reprogramar(
     },
   });
 
+  await promoverEspera(turno.slotId, actorId);
+
   return aTurnoConQR(actualizado);
 }
 
@@ -458,7 +537,44 @@ export async function cancelar(id: string, actorId: string): Promise<Turno> {
     datos: { turnoId: id, slotId: turno.slotId },
   });
 
+  await promoverEspera(turno.slotId, actorId);
+
   return aTurno(cancelado);
+}
+
+async function promoverEspera(slotId: string, actorId: string) {
+  const slot = await obtenerSlot(slotId);
+  const [siguiente] = await db
+    .select()
+    .from(listaEspera)
+    .where(
+      and(
+        eq(listaEspera.sedeId, slot.sedeId),
+        eq(listaEspera.fecha, slot.fecha),
+        eq(listaEspera.servicio, slot.servicio),
+      ),
+    )
+    .orderBy(asc(listaEspera.creadoEn))
+    .limit(1);
+  if (!siguiente) return;
+
+  try {
+    await reservar(
+      { tramiteId: siguiente.tramiteId, slotId: slot.id },
+      actorId,
+      { sinAntifraude: true },
+    );
+  } catch {
+    return;
+  }
+
+  await db.delete(listaEspera).where(eq(listaEspera.id, siguiente.id));
+  await audit.emit({
+    tramiteId: siguiente.tramiteId,
+    tipo: "turno.promovido",
+    actor: actorId,
+    datos: { slotId: slot.id, esperaId: siguiente.id },
+  });
 }
 
 async function compensarCancelacion(turnoId: string, slotId: string) {
@@ -644,6 +760,7 @@ export async function tablero(): Promise<Tablero> {
     for (const servicio of sede.servicios) {
       const franjas = await asegurarSlots(sede, fecha, servicio);
       const capacidadHoy = franjas.reduce((total, fila) => total + fila.capacidad, 0);
+      const capacidadFranja = franjas[0]?.capacidad ?? 0;
       const libresHoy = franjas.reduce(
         (total, fila) => total + Math.max(0, fila.capacidad - fila.ocupados),
         0,
@@ -666,6 +783,7 @@ export async function tablero(): Promise<Tablero> {
         sede: sede.nombre,
         servicio,
         capacidadHoy,
+        capacidadFranja,
         libresHoy,
         esperaMin: enEspera * 10,
         proximoLibre: proximoLibre?.hora ?? null,
