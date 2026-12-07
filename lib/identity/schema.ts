@@ -47,3 +47,24 @@ export const sesiones = identidadSchema.table(
   },
   (table) => [index("sesiones_usuario_idx").on(table.usuarioId)],
 );
+
+export const excepcionesTabla = identidadSchema.table(
+  "excepciones",
+  {
+    id: text("id").primaryKey(),
+    tipo: text("tipo").notNull(),
+    tramiteId: text("tramite_id"),
+    motivo: text("motivo").notNull(),
+    solicitanteId: text("solicitante_id")
+      .notNull()
+      .references(() => usuarios.id),
+    aprobadores: text("aprobadores").array().notNull().default([]),
+    estado: text("estado").notNull().default("pendiente"),
+    creadaEn: timestamp("creada_en", { withTimezone: true }).notNull(),
+    venceEn: timestamp("vence_en", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index("excepciones_tramite_idx").on(table.tramiteId),
+    index("excepciones_estado_idx").on(table.estado),
+  ],
+);
