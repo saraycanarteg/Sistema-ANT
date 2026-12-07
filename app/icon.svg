@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Favicon sin fondo: escudo en azul oscuro de la paleta (oklch(0.44 0.19 265) = #1d44b9) con la estrella blanca. -->
+  <path fill="#1d44b9" d="M0 0H100V50A50 50 0 0 1 0 50Z"/>
+  <path fill="#fff" d="M50 0A50 50 0 0 0 100 50A50 50 0 0 0 50 100A50 50 0 0 0 0 50A50 50 0 0 0 50 0Z"/>
+</svg>

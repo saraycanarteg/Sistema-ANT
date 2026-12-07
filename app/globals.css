@@ -4,25 +4,107 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Paleta ÚNICA del sistema (la misma del prototipo del hackathon IESS): cada color se define una
+ * sola vez aquí y todo lo demás (clases de Tailwind, variables de shadcn, foco, fondos) se deriva.
+ * Cada color tiene su tono base, uno oscuro (hover, énfasis) y uno claro (fondos).
+ * Contraste sobre blanco (WCAG 2.2 AA, ≥ 4.5:1): azul ≈ 5,1:1 · azul oscuro ≈ 8,2:1 · verde ≈ 5,1:1
+ * · rojo ≈ 5,2:1 · ámbar ≈ 6,7:1. El amarillo NO se usa para texto: solo decoración o fondo.
+ */
+:root {
+  color-scheme: light;
+
+  /* Neutros */
+  --blanco: #ffffff;
+  --superficie: oklch(0.975 0.008 264);
+  --borde: oklch(0.92 0.012 264);
+  /* Borde de controles de formulario: ≥ 3:1 sobre blanco (WCAG 1.4.11). */
+  --borde-fuerte: #8592a6;
+  --texto: oklch(0.2 0.03 264);
+  --texto-suave: oklch(0.5 0.025 264);
+
+  /* Colores de la marca */
+  --azul: oklch(0.55 0.2 264);
+  --azul-oscuro: oklch(0.44 0.19 265);
+  --azul-claro: oklch(0.965 0.025 264);
+  --verde: oklch(0.52 0.14 155);
+  --verde-claro: oklch(0.965 0.035 155);
+  --amarillo: oklch(0.86 0.17 92);
+  --amarillo-claro: oklch(0.97 0.05 95);
+  --ambar-texto: oklch(0.48 0.1 75);
+  --rojo: oklch(0.56 0.21 27);
+  --rojo-claro: oklch(0.965 0.025 27);
+
+  /* Tintes decorativos del panel de acceso (figuras translúcidas de fondo). */
+  --tinte-celeste: oklch(0.9 0.06 250);
+  --tinte-celeste-fuerte: oklch(0.88 0.07 250);
+  --tinte-verde: oklch(0.9 0.07 165);
+  --tinte-amarillo: oklch(0.94 0.1 95);
+
+  --foco: var(--azul);
+
+  /* Variables de shadcn/ui: alias de la paleta anterior, sin valores propios. */
+  --background: var(--blanco);
+  --foreground: var(--texto);
+  --card: var(--blanco);
+  --card-foreground: var(--texto);
+  --popover: var(--blanco);
+  --popover-foreground: var(--texto);
+  --primary: var(--azul);
+  --primary-foreground: var(--blanco);
+  --secondary: var(--azul-claro);
+  --secondary-foreground: var(--azul-oscuro);
+  --muted: var(--superficie);
+  --muted-foreground: var(--texto-suave);
+  --accent: var(--azul-claro);
+  --accent-foreground: var(--azul-oscuro);
+  --destructive: var(--rojo);
+  --border: var(--borde);
+  --input: var(--borde-fuerte);
+  --ring: var(--azul);
+
+  --chart-1: var(--azul);
+  --chart-2: var(--verde);
+  --chart-3: var(--amarillo);
+  --chart-4: var(--rojo);
+  --chart-5: var(--texto-suave);
+
+  --radius: 0.75rem;
+
+  --sidebar: var(--superficie);
+  --sidebar-foreground: var(--texto);
+  --sidebar-primary: var(--azul);
+  --sidebar-primary-foreground: var(--blanco);
+  --sidebar-accent: var(--azul-claro);
+  --sidebar-accent-foreground: var(--azul-oscuro);
+  --sidebar-border: var(--borde);
+  --sidebar-ring: var(--azul);
+}
+
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
+  --color-blanco: var(--blanco);
+  --color-superficie: var(--superficie);
+  --color-borde: var(--borde);
+  --color-borde-fuerte: var(--borde-fuerte);
+  --color-texto: var(--texto);
+  --color-texto-suave: var(--texto-suave);
+  --color-azul: var(--azul);
+  --color-azul-oscuro: var(--azul-oscuro);
+  --color-azul-claro: var(--azul-claro);
+  --color-verde: var(--verde);
+  --color-verde-claro: var(--verde-claro);
+  --color-amarillo: var(--amarillo);
+  --color-amarillo-claro: var(--amarillo-claro);
+  --color-ambar-texto: var(--ambar-texto);
+  --color-rojo: var(--rojo);
+  --color-rojo-claro: var(--rojo-claro);
+  --color-tinte-celeste: var(--tinte-celeste);
+  --color-tinte-celeste-fuerte: var(--tinte-celeste-fuerte);
+  --color-tinte-verde: var(--tinte-verde);
+  --color-tinte-amarillo: var(--tinte-amarillo);
+  --font-sans: var(--font-plex-sans);
+  --font-mono: var(--font-plex-mono);
+  --font-heading: var(--font-plex-sans);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -39,6 +121,22 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-control: calc(var(--radius) * 0.75);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -48,73 +146,70 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-:root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+/* Utilidades compartidas (de Control 360): cambian aquí y no en cada pantalla. */
+
+/* Títulos y cifras destacadas: seminegrita, algo más apretada. */
+@utility font-heading {
+  font-family: var(--font-sans);
+  font-weight: 650;
+  letter-spacing: -0.02em;
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+/* Tarjeta de contenido (indicadores, listas): blanca, con borde fino y sombra leve. */
+@utility panel {
+  @apply rounded-control border border-border bg-card shadow-xs;
+}
+
+/* Encabezado de tabla: rótulos pequeños en mayúsculas sobre gris muy claro. */
+@utility table-head {
+  @apply bg-muted text-[11px] font-semibold tracking-wider text-muted-foreground uppercase;
+}
+
+body {
+  background: var(--blanco);
+  color: var(--texto);
+  font-family: var(--font-plex-sans), Arial, Helvetica, sans-serif;
+  /* Texto base compacto (14 px) para aprovechar el ancho en escritorio. */
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+/* WCAG 2.4.7 / 2.4.11: foco siempre visible y no oculto */
+:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* WCAG 2.3.3: respetar la preferencia de movimiento reducido */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+dialog::backdrop {
+  background: color-mix(in oklch, var(--azul-oscuro) 45%, transparent);
+}
+
+.sr-only-focusable:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Fondo de la estructura con menú: degradado suave derivado del azul de la marca. */
+.fondo-app {
+  background:
+    radial-gradient(130% 70% at 0% 0%, color-mix(in oklch, var(--azul) 14%, var(--blanco)) 0%, transparent 65%),
+    linear-gradient(180deg, color-mix(in oklch, var(--azul) 7%, var(--blanco)) 0%, color-mix(in oklch, var(--azul) 3%, var(--blanco)) 100%);
 }
 
 @layer base {
@@ -126,5 +221,19 @@
   }
   html {
     @apply font-sans;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--azul) 22%, transparent);
+  }
+}
+
+/* Comprobantes y recibos: al imprimir se ocultan menús y botones. */
+@media print {
+  .no-imprimir {
+    display: none !important;
   }
 }

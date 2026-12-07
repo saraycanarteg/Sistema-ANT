@@ -1,32 +1,37 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import { Toaster } from "@/components/ui/sonner";
+import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import { NotificacionesProvider } from "@/components/app/Notificaciones";
+import { SesionProvider } from "@/components/app/SesionProvider";
+import { cn } from "@/lib/utils";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const plexSans = IBM_Plex_Sans({
+  variable: "--font-plex-sans",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const plexMono = IBM_Plex_Mono({
+  variable: "--font-plex-mono",
   subsets: ["latin"],
+  weight: ["400", "500"],
 });
 
 export const metadata: Metadata = {
-  title: "ANT · Matrícula y turnos",
-  description: "Prototipo de turnos y matriculación vehicular: una sola puerta, pago previo y trazabilidad.",
+  title: {
+    default: "Matrícula y turnos",
+    template: "%s · Matrícula y turnos",
+  },
+  description: "Prototipo de matriculación vehicular: una sola puerta, pago antes del turno y trazabilidad.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="es"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
+    <html lang="es" className={cn("h-full antialiased font-sans", plexSans.variable, plexMono.variable)}>
       <body className="min-h-full flex flex-col">
-        {children}
-        <Toaster />
+        <SesionProvider>
+          <NotificacionesProvider>{children}</NotificacionesProvider>
+        </SesionProvider>
       </body>
     </html>
   );

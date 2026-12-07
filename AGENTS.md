@@ -38,6 +38,22 @@ Investigación, SRS y casos de abuso (MA-01…MA-09): repo `ant-sistema`.
 10. **Antes de un PR:** `git merge origin/main` y `pnpm check` en verde. Commits con prefijo del módulo:
     `turnos: reserva atómica de cupos`.
 
+## Diseño de pantallas
+
+Mismo sistema visual que el prototipo del hackathon IESS y Control 360: shadcn `radix-nova`, IBM Plex
+y la paleta única de `app/globals.css` (`azul`, `verde`, `amarillo`, `rojo` con sus variantes `-claro`
+y `-oscuro`; `texto`, `texto-suave`, `superficie`, `borde`; utilidades `panel`, `table-head`, `font-heading`).
+No inventes colores ni componentes: usa los de `components/app/`.
+
+- Página: `EncabezadoPagina` (título, migas, insignia y acción), `Tarjeta`, `Dato`, `Cargando`,
+  `AvisoError` (título por código de error), `Vacio`, `formatoFecha` (`components/app/Pagina.tsx`).
+- `Boton` / `BotonEnlace`, `Insignia` / `EstadoInsignia`, `Aviso`, `Campo` / `Selector` / `AreaTexto` /
+  `Casilla`, `Dialogo`, `StatCards`, `useNotificar()` (avisos tras cada acción).
+- Datos en el cliente: `useCarga(() => api.x(), clave)` de `lib/api/useCarga.ts`; sesión con `useSesion()`.
+- El estado nunca se indica solo con color (ícono o texto). Desde 360 px de ancho sin desplazamiento horizontal.
+- Un panel de personal es `app/staff/<módulo>/page.tsx` con un componente `"use client"`; el menú lateral
+  ya tiene su entrada (`components/app/navegacion.ts`).
+
 ## Dueños
 
 | Persona | Carpetas y archivos |

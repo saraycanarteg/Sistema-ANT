@@ -30,6 +30,13 @@ pnpm dev        # http://localhost:3000  ·  prueba: http://localhost:3000/api/s
 | `pnpm check` | Lint, tipos y build. Obligatorio antes de cada PR |
 | `pnpm demo` | `db:reset` y luego base y app en contenedores (`docker compose --profile app up --build`) |
 
+## Backend simulado
+
+Con `NEXT_PUBLIC_USE_MOCKS=true` el frontend responde desde `lib/mocks/` (en el navegador, sin base)
+con las mismas formas de `lib/contracts/api.ts`. Para probar tu API real desde la interfaz, ponlo en
+`false` en tu `.env` y reinicia `pnpm dev`. Para empezar la demo de cero: borra `ant-mocks-v1` del
+localStorage del navegador.
+
 ## Datos de demo
 
 - OTP de ciudadanos: `123456`. Personal: contraseña `demo1234` más OTP.

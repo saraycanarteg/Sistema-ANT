@@ -9,7 +9,7 @@ RUN pnpm install --frozen-lockfile
 FROM base AS build
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-ENV NEXT_TELEMETRY_DISABLED=1
+ENV NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_DEMO_FECHA=2026-06-15 NEXT_PUBLIC_USE_MOCKS=false
 RUN pnpm build
 
 FROM node:24-alpine
