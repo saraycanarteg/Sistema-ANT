@@ -23,7 +23,7 @@ import {
   Tarjeta,
   Vacio,
 } from "@/components/app/Pagina";
-import { ROL_ETIQUETA, useSesion } from "@/components/app/SesionProvider";
+import { useSesion } from "@/components/app/SesionProvider";
 import { StatCards, TONO_ICONO, type Stat } from "@/components/app/StatCards";
 import type { TonoEstado } from "@/components/app/estados";
 import { aErrorApi, type ErrorApi, pedir } from "@/lib/api/cliente";
@@ -48,7 +48,7 @@ const ESTADO_EXCEPCION: Record<Excepcion["estado"], { texto: string; tono: TonoE
 };
 
 export default function StaffExcepcionesPage() {
-  const { sesion, tieneRol } = useSesion();
+  const { tieneRol } = useSesion();
   const notificar = useNotificar();
   const { datos, error, cargando, recargar } = useCarga(
     () => pedir<ListaExcepcionesResponse>("GET", "/api/excepciones"),
@@ -155,30 +155,34 @@ export default function StaffExcepcionesPage() {
     }
   }
 
+  const errorMostrar = errorAccion ?? error;
+
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
+    <div className="space-y-6">
       <EncabezadoPagina
         titulo="Excepciones controladas"
         descripcion="Reemplazan los turnos manuales: exigen motivo justificado, vigencia de 24 horas y doble aprobación de supervisores distintos del solicitante."
         estado={
-          sesion ? (
-            <Insignia tono={esSupervisor ? "info" : "neutro"}>
-              {sesion.roles.map((r) => ROL_ETIQUETA[r]).join(" · ")}
-            </Insignia>
-          ) : undefined
+          <Insignia tono={pendientes > 0 ? "aviso" : "exito"}>
+            {pendientes > 0 ? `${pendientes} pendientes` : "Al día"}
+          </Insignia>
         }
         accion={
           <Boton variante="contorno" onClick={() => void recargar()} cargando={cargando}>
             <RefreshCw />
-            Actualizar
+            Recargar lista
           </Boton>
         }
       />
 
-      <StatCards stats={stats} />
+      {errorMostrar && (
+        <AvisoError
+          error={errorMostrar}
+          reintentar={errorMostrar === error ? () => void recargar() : undefined}
+        />
+      )}
 
-      {error && <AvisoError error={error} reintentar={() => void recargar()} />}
-      {errorAccion && <AvisoError error={errorAccion} />}
+      <StatCards stats={stats} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
         <Tarjeta titulo="Tickets registrados" icono={<ShieldCheck className="text-celeste" />}>

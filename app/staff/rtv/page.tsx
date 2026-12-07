@@ -28,7 +28,7 @@ import {
   Tarjeta,
   Vacio,
 } from "@/components/app/Pagina";
-import { ROL_ETIQUETA, useSesion } from "@/components/app/SesionProvider";
+import { useSesion } from "@/components/app/SesionProvider";
 import { StatCards, TONO_ICONO, type Stat } from "@/components/app/StatCards";
 import type { TonoEstado } from "@/components/app/estados";
 import { aErrorApi, type ErrorApi, pedir } from "@/lib/api/cliente";
@@ -67,7 +67,7 @@ function esEstadoTramite(valor: string): valor is EstadoTramite {
 }
 
 export default function StaffRtvPage() {
-  const { sesion, tieneRol } = useSesion();
+  const { tieneRol } = useSesion();
   const notificar = useNotificar();
   const { datos, error, cargando, recargar } = useCarga(
     () => pedir<DiaResponse>("GET", "/api/rtv/dia"),
@@ -182,15 +182,13 @@ export default function StaffRtvPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
+    <div className="space-y-6">
       <EncabezadoPagina
         titulo="Centro de Revisión Técnica"
         descripcion="Check-in por QR de un solo uso, lectura directa desde los equipos de línea y re-revisión sin nuevo pago."
         estado={
-          sesion ? (
-            <Insignia tono={puedeOperar ? "info" : "neutro"}>
-              {sesion.roles.map((r) => ROL_ETIQUETA[r]).join(" · ")}
-            </Insignia>
+          datos?.fecha ? (
+            <Insignia tono="info">{formatoDia(datos.fecha)}</Insignia>
           ) : undefined
         }
         accion={
