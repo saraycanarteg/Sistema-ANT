@@ -1,11 +1,7 @@
 import type { PuertoTurnos } from "@/lib/contracts";
+import { consumirQR, listarDelDia } from "./service";
 
-// STUB de Fase 0 (dueño: Alexander).
 export const turnos: PuertoTurnos = {
-  async consumirQR() {
-    return { turnoId: "turno-demo-1", tramiteId: "tramite-1" };
-  },
-  async listarDelDia() {
-    return [];
-  },
+  consumirQR,
+  listarDelDia,
 };
