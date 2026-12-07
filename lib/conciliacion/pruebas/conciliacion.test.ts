@@ -8,7 +8,7 @@ import { fuentesSimuladas } from "../simulado";
 test("señala la atención sin turno que siembra Carlos y la de un turno cancelado", async () => {
   const c = await conciliar("2026-06-15", fuentesSimuladas);
   const sinTurno = c.diferencias.filter((d) => d.tipo === "atencion_sin_turno_valido");
-  assert.deepEqual(sinTurno.map((d) => d.turnoId).sort(), ["turno-3", "turno-inexistente-9999"]);
+  assert.deepEqual(sinTurno.map((d) => d.turnoId).sort((a, b) => String(a).localeCompare(String(b))), ["turno-3", "turno-inexistente-9999"]);
   assert.equal(c.cuadra, false);
 });
 
@@ -21,7 +21,7 @@ test("más atendidos que turnos por sede; la re-revisión no cuenta doble", asyn
 
 test("una diferencia de cada tipo y ninguna de más", async () => {
   const c = await conciliar("2026-06-15", fuentesSimuladas);
-  const resumen = c.diferencias.map((d) => `${d.tipo}:${d.tramiteId ?? d.sedeId}`).sort();
+  const resumen = c.diferencias.map((d) => `${d.tipo}:${d.tramiteId ?? d.sedeId}`).sort((a, b) => Number(a > b) - Number(a < b));
   assert.deepEqual(resumen, [
     "atencion_sin_turno_valido:sim-t3",
     "atencion_sin_turno_valido:tramite-sin-turno-demo",
