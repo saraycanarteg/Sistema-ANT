@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LogOut, Menu, PanelLeft, X } from "lucide-react";
 import { BannerContingencia } from "./BannerContingencia";
+import { FondoLineas } from "./Fondo";
 import { Marca } from "./Marca";
 import { NAVEGACION, type Area, type ItemNav } from "./navegacion";
 import { Cargando } from "./Pagina";
@@ -87,13 +88,13 @@ export function AppShell({ area, children }: { area: Area; children: React.React
     <div className="flex h-dvh overflow-hidden bg-white">
       <a
         href="#contenido"
-        className="sr-only-focusable fixed top-2 left-2 z-50 rounded-md bg-azul px-4 py-2 font-medium text-white"
+        className="sr-only-focusable fixed top-2 left-2 z-50 rounded-md bg-celeste px-4 py-2 font-medium text-white"
       >
         Saltar al contenido principal
       </a>
 
       <aside
-        className={`hidden shrink-0 border-r border-borde bg-superficie transition-[width] duration-200 md:flex ${plegada ? "w-[60px]" : "w-60"}`}
+        className={`hidden shrink-0 border-r border-borde bg-white transition-[width] duration-200 md:flex ${plegada ? "w-[60px]" : "w-60"}`}
       >
         <Sidebar area={area} plegada={plegada} alPlegar={alternarPlegada} />
       </aside>
@@ -106,7 +107,7 @@ export function AppShell({ area, children }: { area: Area; children: React.React
             className="absolute inset-0 bg-texto/30"
             onClick={() => setMovilAbierto(false)}
           />
-          <aside id="menu-movil" className="absolute inset-y-0 left-0 flex w-72 border-r border-borde bg-superficie shadow-xl">
+          <aside id="menu-movil" className="absolute inset-y-0 left-0 flex w-72 animate-in border-r border-borde bg-white shadow-xl duration-200 slide-in-from-left">
             <Sidebar area={area} plegada={false} alCerrar={() => setMovilAbierto(false)} />
           </aside>
         </div>
@@ -126,10 +127,16 @@ export function AppShell({ area, children }: { area: Area; children: React.React
           </button>
           <Marca detalle="titulo" />
         </header>
-        <main id="contenido" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-6xl px-4 py-7 sm:px-6 md:px-12 md:py-12">
-            <BannerContingencia />
-            {children}
+        <main id="contenido" tabIndex={-1} className="relative min-w-0 flex-1 overflow-y-auto">
+          <div className="relative min-h-full">
+            <FondoLineas />
+            <div className="relative mx-auto w-full max-w-7xl px-4 py-7 sm:px-6 md:px-10 md:py-10">
+              <BannerContingencia />
+              {/* Entrada suave en cada cambio de página. */}
+              <div key={ruta} className="animate-in duration-300 fade-in slide-in-from-bottom-1">
+                {children}
+              </div>
+            </div>
           </div>
         </main>
       </div>
@@ -204,10 +211,10 @@ function Sidebar({
                   aria-current={activo ? "page" : undefined}
                   title={plegada ? item.etiqueta : undefined}
                   className={`${base} ${
-                    activo ? "bg-azul-claro font-semibold text-azul-oscuro" : "text-texto-suave hover:bg-realce hover:text-texto"
+                    activo ? "bg-celeste-claro font-semibold text-celeste-oscuro" : "text-texto-suave hover:bg-realce hover:text-texto"
                   }`}
                 >
-                  <Icono aria-hidden className={`size-[18px] shrink-0 ${activo ? "text-azul" : ""}`} />
+                  <Icono aria-hidden className={`size-[18px] shrink-0 ${activo ? "text-celeste" : ""}`} />
                   <span className={plegada ? "sr-only" : "truncate"}>{item.etiqueta}</span>
                 </Link>
               </li>
@@ -221,7 +228,7 @@ function Sidebar({
           <span
             aria-hidden
             title={plegada ? `${sesion.nombre} · ${roles}` : undefined}
-            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-azul text-xs font-semibold text-white"
+            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-amarillo text-xs font-bold text-cafe"
           >
             {iniciales}
           </span>

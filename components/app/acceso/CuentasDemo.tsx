@@ -51,7 +51,7 @@ export function CuentasDemo({
                 type="button"
                 onClick={() => alElegir(c)}
                 aria-pressed={elegida?.identificador === c.identificador}
-                className="flex min-h-11 w-full flex-col items-start rounded-md px-2.5 py-1.5 text-left hover:bg-realce aria-pressed:bg-azul-claro"
+                className="flex min-h-11 w-full flex-col items-start rounded-md px-2.5 py-1.5 text-left hover:bg-realce aria-pressed:bg-celeste-claro"
               >
                 <span className="font-medium">{c.descripcion}</span>
                 <span className="font-mono text-xs break-all text-texto-suave">{c.detalle}</span>

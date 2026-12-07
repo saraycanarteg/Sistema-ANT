@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, CarFront, FilePlus2 } from "lucide-react";
+import { ArrowRight, CalendarCheck2, CarFront, FilePlus2, OctagonAlert, ReceiptText } from "lucide-react";
 import { BotonEnlace } from "@/components/app/Boton";
 import { ESTADO_INFO, siguienteAccion } from "@/components/app/estados";
 import { EstadoInsignia } from "@/components/app/Insignia";
 import { AvisoError, Cargando, EncabezadoPagina, formatoFecha, Vacio } from "@/components/app/Pagina";
 import { useSesion } from "@/components/app/SesionProvider";
+import { StatCards, TONO_ICONO } from "@/components/app/StatCards";
 import { api } from "@/lib/api";
 import { useCarga } from "@/lib/api/useCarga";
 import { MUNICIPIOS, TIPOS_TRAMITE } from "@/lib/contracts";
@@ -42,14 +43,26 @@ export function MisTramites() {
       {datos?.length === 0 && (
         <Vacio titulo="Aún no tienes trámites" icono={<CarFront />}>
           Empieza con la placa o el VIN de tu vehículo.{" "}
-          <Link href="/tramite/nuevo" className="font-semibold text-azul hover:underline">
+          <Link href="/tramite/nuevo" className="font-semibold text-celeste hover:underline">
             Iniciar trámite
           </Link>
         </Vacio>
       )}
       {datos && datos.length > 0 && (
-        <div className="overflow-hidden rounded-lg border border-borde">
-          <div aria-hidden className={`hidden border-b border-borde px-4 py-2.5 text-xs font-medium text-texto-suave ${COLUMNAS}`}>
+        <div className="mb-6">
+          <StatCards
+            stats={[
+              { key: "curso", label: "En curso", value: datos.filter((t) => !["matriculado", "anulado"].includes(t.estado)).length, hint: "Trámites abiertos", icon: CarFront, tone: TONO_ICONO.celeste },
+              { key: "pagar", label: "Por pagar", value: datos.filter((t) => t.estado === "prevalidado").length, hint: "Con la orden lista", icon: ReceiptText, tone: TONO_ICONO.amarillo },
+              { key: "turno", label: "Con turno", value: datos.filter((t) => t.estado === "turno_reservado").length, hint: "Revisa día y hora", icon: CalendarCheck2, tone: TONO_ICONO.verde },
+              { key: "bloqueo", label: "Detenidos", value: datos.filter((t) => ["bloqueado", "rtv_rechazada"].includes(t.estado)).length, hint: "Necesitan otra entidad", icon: OctagonAlert, tone: TONO_ICONO.rojo },
+            ]}
+          />
+        </div>
+      )}
+      {datos && datos.length > 0 && (
+        <div className="animate-in overflow-hidden rounded-lg border border-borde bg-white duration-500 fill-mode-both fade-in slide-in-from-bottom-2 [animation-delay:200ms]">
+          <div aria-hidden className={`hidden border-b border-borde bg-superficie px-4 py-2.5 text-xs font-medium text-texto-suave ${COLUMNAS}`}>
             <span>Placa</span>
             <span>Trámite</span>
             <span>Estado</span>
@@ -61,7 +74,7 @@ export function MisTramites() {
               const directa = accion && accion.href !== `/tramite/${t.id}`;
               return (
                 <li key={t.id} className={`flex flex-col gap-3 px-4 py-4 transition-colors duration-100 hover:bg-superficie md:py-3 ${COLUMNAS}`}>
-                  <Link href={`/tramite/${t.id}`} className="w-fit font-mono text-[15px] font-semibold tracking-wide hover:text-azul hover:underline">
+                  <Link href={`/tramite/${t.id}`} className="w-fit rounded border border-borde bg-white px-2 py-0.5 font-mono text-[14px] font-semibold tracking-wide transition-colors hover:border-celeste hover:text-celeste">
                     {t.placa}
                   </Link>
                   <div className="min-w-0">

@@ -58,15 +58,15 @@ export function Privacidad() {
         titulo="Tus datos y tus derechos"
         descripcion="Cómo usamos tus datos personales (Ley Orgánica de Protección de Datos Personales) y cómo pedir acceso, corrección o eliminación."
       />
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Tarjeta titulo="Tratamiento de tus datos" icono={<ShieldCheck aria-hidden className="text-azul" />}>
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <Tarjeta titulo="Tratamiento de tus datos" icono={<ShieldCheck aria-hidden className="text-celeste" />}>
           <dl className="divide-y divide-borde">
             {TRATAMIENTO.map(([t, d]) => (
               <Dato key={t} etiqueta={t} valor={d} />
             ))}
           </dl>
         </Tarjeta>
-        <Tarjeta titulo="Ejercer un derecho" icono={<Send aria-hidden className="text-azul" />}>
+        <Tarjeta titulo="Ejercer un derecho" icono={<Send aria-hidden className="text-celeste" />}>
           {registrada ? (
             <Aviso tono="exito" titulo={`Solicitud ${registrada.id} registrada`}>
               Te responderemos al correo indicado hasta el {formatoFecha(registrada.venceEn)}.

@@ -141,7 +141,7 @@ export function SelectorHorario({
                           disabled={quedan === 0}
                           aria-pressed={elegido?.id === s.id}
                           onClick={() => setElegido(s)}
-                          className="flex min-h-14 w-full flex-col items-center justify-center rounded-md border border-borde bg-white px-2 py-1.5 transition-colors duration-100 hover:border-azul-medio hover:bg-azul-claro disabled:cursor-not-allowed disabled:border-transparent disabled:bg-superficie disabled:text-texto-suave disabled:line-through aria-pressed:border-azul aria-pressed:bg-azul aria-pressed:text-white"
+                          className="flex min-h-14 w-full flex-col items-center justify-center rounded-md border border-borde bg-white px-2 py-1.5 transition-colors duration-100 hover:border-celeste-medio hover:bg-celeste-claro disabled:cursor-not-allowed disabled:border-transparent disabled:bg-superficie disabled:text-texto-suave disabled:line-through aria-pressed:border-celeste aria-pressed:bg-celeste aria-pressed:text-white"
                         >
                           <span className="font-mono text-[13px] font-semibold">{s.hora}</span>
                           <span className="text-[11px]">{quedan === 0 ? "Lleno" : `${quedan} cupo${quedan === 1 ? "" : "s"}`}</span>

@@ -2,7 +2,7 @@ import { CircleCheck, CircleX, Info, TriangleAlert } from "lucide-react";
 import type { TonoEstado } from "@/components/app/estados";
 
 const ESTILO: Record<TonoEstado, { caja: string; color: string; icono: React.ReactNode }> = {
-  info: { caja: "bg-azul-claro", color: "text-azul", icono: <Info /> },
+  info: { caja: "bg-celeste-claro", color: "text-celeste", icono: <Info /> },
   exito: { caja: "bg-verde-claro", color: "text-verde", icono: <CircleCheck /> },
   aviso: { caja: "bg-amarillo-claro", color: "text-cafe", icono: <TriangleAlert /> },
   error: { caja: "bg-rojo-claro", color: "text-rojo", icono: <CircleX /> },

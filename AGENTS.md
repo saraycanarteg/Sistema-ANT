@@ -40,16 +40,23 @@ Investigación, SRS y casos de abuso (MA-01…MA-09): repo `ant-sistema`.
 
 ## Diseño de pantallas
 
-Estilo sobrio tipo Notion: predominan el blanco y el azul de la marca; arena, amarillo, café y rojo
-de la paleta del proyecto son acentos. Tipografía: Instrument Sans (texto), Wix Madefor Display
-(títulos, `font-heading`) y Spline Sans Mono (placas, códigos, valores). Todo sale de
-`app/globals.css` (`azul`, `azul-claro`, `superficie`, `realce`, `arena`, `borde`, `texto`,
-`texto-suave`, `amarillo`, `cafe`, `rojo`; utilidades `panel`, `table-head`, `rotulo`).
+Limpio y usable (inspirado en Notion): predominan el **blanco** y el **celeste** de la paleta
+(`#2078C2`); amarillo, rojo y café dan contraste en íconos, etiquetas y detalles (`TONO_ICONO` en
+`components/app/StatCards.tsx`). Tipografía: Instrument Sans (texto), Wix Madefor Display (títulos,
+`font-heading`) y Spline Sans Mono (placas, códigos, valores). Todo sale de `app/globals.css`
+(`celeste`, `celeste-claro`, `celeste-oscuro`, `amarillo`, `cafe`, `rojo`, `superficie`, `realce`,
+`borde`, `texto`, `texto-suave`; utilidades `panel`, `table-head`, `rotulo`, `animate-flotar`).
 No inventes colores ni componentes: usa los de `components/app/`.
 
-**Prohibido:** degradados, manchas difuminadas, tarjetas con un solo borde de color (arriba o a la
-izquierda), sombras decorativas y mayúsculas monoespaciadas por todos lados. Superficies planas con
-borde fino de 1 px; listas y tablas con divisores, como una base de datos de Notion.
+- **Fondos:** solo los de `components/app/Fondo.tsx` (ondas y halos muy leves, como el login de
+  Control 360). Ya están en el menú lateral, el acceso y el inicio.
+- **Animaciones leves:** entradas con `animate-in fade-in slide-in-from-bottom-2` (escalonadas con
+  `animationDelay`), hover suave y nada que se mueva sin parar salvo los halos del fondo.
+- **Prohibido:** tarjetas con un solo borde de color (arriba o a la izquierda), degradados fuertes y
+  sombras pesadas. Superficies blancas con borde fino; listas y tablas con divisores.
+- **Espacio horizontal:** contenido hasta `max-w-7xl`; usa dos columnas (principal + lateral de
+  ~340 px) en vez de una columna angosta.
+- Con sesión iniciada el menú lateral siempre está visible, también en `/tablero` y `/privacidad`.
 
 - Página: `EncabezadoPagina` (título, migas, insignia y acción), `Tarjeta`, `Dato` (propiedad
   etiqueta/valor), `Cargando`,

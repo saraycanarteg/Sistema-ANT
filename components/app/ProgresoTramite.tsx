@@ -20,18 +20,18 @@ export function ProgresoTramite({ estado, exento = false }: { estado: EstadoTram
                   aria-hidden
                   className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
                     hecho
-                      ? "bg-azul text-white"
+                      ? "bg-celeste text-white"
                       : esActual
                         ? detenida
                           ? "bg-rojo-claro text-rojo ring-2 ring-rojo"
-                          : "bg-white text-azul ring-2 ring-azul"
+                          : "bg-white text-celeste ring-2 ring-celeste"
                         : "bg-realce text-texto-suave"
                   }`}
                 >
                   {hecho ? <Check className="size-3.5" strokeWidth={3} /> : i + 1}
                 </span>
                 {i < pasos.length - 1 && (
-                  <span aria-hidden className={`hidden h-px flex-1 sm:block ${hecho ? "bg-azul" : "bg-borde"}`} />
+                  <span aria-hidden className={`hidden h-px flex-1 sm:block ${hecho ? "bg-celeste" : "bg-borde"}`} />
                 )}
               </div>
               <span className={`text-[13px] ${esActual ? "font-semibold text-texto" : hecho ? "text-texto" : "text-texto-suave"}`}>

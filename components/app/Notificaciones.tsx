@@ -27,7 +27,7 @@ const Ctx = createContext<(texto: string, tono?: Tono, accion?: AccionNotificaci
 const ICONO: Record<Tono, React.ReactNode> = {
   exito: <CircleCheck className="text-verde-claro" />,
   error: <CircleX className="text-rojo-claro" />,
-  info: <Info className="text-azul-medio" />,
+  info: <Info className="text-celeste-medio" />,
 };
 
 /** Retroalimentación inmediata tras cada acción, anunciada por lectores de pantalla. */

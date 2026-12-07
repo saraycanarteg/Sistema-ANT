@@ -18,12 +18,12 @@ export function TarjetaQR({ valor, leyenda }: { valor: string; leyenda?: string 
   }, [valor]);
 
   return (
-    <figure className="flex flex-col items-center gap-3 rounded-xl border border-borde bg-white p-5">
+    <figure className="flex flex-col items-center gap-3 rounded-lg border border-borde bg-white p-3">
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element -- data URL generada en el navegador
-        <img src={src} alt="Código QR del turno" width={240} height={240} className="size-60" />
+        <img src={src} alt="Código QR del turno" width={240} height={240} className="size-48" />
       ) : (
-        <div aria-hidden className="size-60 animate-pulse rounded-lg bg-superficie" />
+        <div aria-hidden className="size-48 animate-pulse rounded-lg bg-superficie" />
       )}
       {leyenda && <figcaption className="text-center text-sm text-texto-suave">{leyenda}</figcaption>}
     </figure>

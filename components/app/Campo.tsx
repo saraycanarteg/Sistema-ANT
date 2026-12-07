@@ -129,7 +129,7 @@ export function Casilla({
       <input
         id={id}
         type="checkbox"
-        className="mt-0.5 size-4 shrink-0 accent-azul-oscuro"
+        className="mt-0.5 size-4 shrink-0 accent-celeste-oscuro"
         aria-describedby={descripcion ? `${id}-desc` : undefined}
         {...input}
       />

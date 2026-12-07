@@ -9,7 +9,7 @@ export function EncabezadoAcceso({
   descripcion?: React.ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-col gap-2">
+    <div className="mb-6 flex animate-in flex-col gap-2 duration-500 fade-in slide-in-from-bottom-2">
       {etiqueta && (
         <p className="mb-2 inline-flex w-fit items-center gap-2 rounded border border-borde bg-white px-2 py-1">
           <span aria-hidden className="size-1.5 rounded-full bg-rojo" />

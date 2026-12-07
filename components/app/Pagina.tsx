@@ -111,7 +111,7 @@ export function Dato({
   icono?: React.ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)] items-start gap-3 py-1.5 leading-6">
+    <div className="grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] items-start gap-3 py-1.5 leading-6">
       <dt className="flex min-h-6 items-center gap-2 text-texto-suave [&_svg]:size-4 [&_svg]:shrink-0">
         {icono}
         {etiqueta}
@@ -124,7 +124,7 @@ export function Dato({
 export function Cargando({ texto = "Cargando…" }: { texto?: string }) {
   return (
     <div role="status" className="flex items-center gap-3 py-10 text-texto-suave">
-      <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-azul border-t-transparent" />
+      <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-celeste border-t-transparent" />
       {texto}
     </div>
   );

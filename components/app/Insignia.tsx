@@ -1,7 +1,7 @@
 import { ESTADO_INFO, type EstadoTramite, type TonoEstado } from "@/components/app/estados";
 
 const TONOS: Record<TonoEstado, string> = {
-  info: "bg-azul-claro text-azul-oscuro",
+  info: "bg-celeste-claro text-celeste-oscuro",
   exito: "bg-verde-claro text-verde",
   aviso: "bg-amarillo-claro text-cafe",
   error: "bg-rojo-claro text-rojo",

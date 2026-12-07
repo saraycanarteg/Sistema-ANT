@@ -5,34 +5,33 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Paleta ÚNICA del sistema. Base: blanco y el azul de la marca; arena, amarillo, café y rojo de la
- * paleta del proyecto como acentos. Estilo sobrio tipo Notion: superficies planas, bordes finos,
- * sin degradados ni sombras decorativas. Cada color se define una sola vez aquí.
- * Contraste sobre blanco (WCAG 2.2 AA, ≥ 4.5:1): azul 6,0:1 · azul oscuro 8,6:1 · rojo 5,9:1
- * · café 9,6:1 · verde 6,2:1 · texto suave 4,8:1. El amarillo NO se usa para texto.
+ * Paleta ÚNICA del sistema. Predominan el blanco y el celeste de la paleta del proyecto; amarillo,
+ * rojo y café dan contraste en íconos, etiquetas y detalles. Superficies planas y fondos con ondas
+ * muy leves (components/app/Fondo.tsx). Cada color se define una sola vez aquí.
+ * Contraste sobre blanco (WCAG 2.2 AA, ≥ 4.5:1): celeste 4,6:1 · celeste oscuro 6,1:1 · rojo 5,9:1
+ * · café 9,6:1 · verde 6,2:1 · texto suave 5,8:1. El amarillo NO se usa para texto.
  */
 :root {
   color-scheme: light;
 
-  /* Neutros (cálidos, derivados de la arena) */
+  /* Neutros: blanco y grises fríos muy claros */
   --blanco: #ffffff;
-  --superficie: #faf8f6;
-  --realce: #f2eee9;
-  --arena: #e5dbd1;
-  --borde: #ebe5de;
+  --superficie: #f7f9fb;
+  --realce: #eef3f8;
+  --borde: #e3e8ef;
   /* Borde de controles de formulario: ≥ 3:1 sobre blanco (WCAG 1.4.11). */
-  --borde-fuerte: #8c8279;
-  --texto: #25211d;
-  --texto-suave: #6f6862;
+  --borde-fuerte: #828d9c;
+  --texto: #17202b;
+  --texto-suave: #5b6675;
 
   /* Marca */
   --logo: #0061fe;
-  --azul: #2e60b7;
-  --azul-oscuro: #234a8f;
-  --azul-claro: #edf2fb;
-  --azul-medio: #c8d6ef;
+  --celeste: #2078c2;
+  --celeste-oscuro: #1764a6;
+  --celeste-claro: #eaf3fb;
+  --celeste-medio: #c7e0f4;
   --amarillo: #edcc4d;
-  --amarillo-claro: #fbf4d8;
+  --amarillo-claro: #fcf5da;
   --cafe: #623f1b;
   --rojo: #bb240a;
   --rojo-claro: #fcece8;
@@ -40,7 +39,7 @@
   --verde: #2f6b45;
   --verde-claro: #e8f2eb;
 
-  --foco: var(--azul);
+  --foco: var(--celeste);
 
   /* Variables de shadcn/ui: alias de la paleta anterior, sin valores propios. */
   --background: var(--blanco);
@@ -49,51 +48,50 @@
   --card-foreground: var(--texto);
   --popover: var(--blanco);
   --popover-foreground: var(--texto);
-  --primary: var(--azul);
+  --primary: var(--celeste);
   --primary-foreground: var(--blanco);
-  --secondary: var(--azul-claro);
-  --secondary-foreground: var(--azul-oscuro);
+  --secondary: var(--celeste-claro);
+  --secondary-foreground: var(--celeste-oscuro);
   --muted: var(--superficie);
   --muted-foreground: var(--texto-suave);
-  --accent: var(--azul-claro);
-  --accent-foreground: var(--azul-oscuro);
+  --accent: var(--celeste-claro);
+  --accent-foreground: var(--celeste-oscuro);
   --destructive: var(--rojo);
   --border: var(--borde);
   --input: var(--borde-fuerte);
-  --ring: var(--azul);
+  --ring: var(--celeste);
 
-  --chart-1: var(--azul);
+  --chart-1: var(--celeste);
   --chart-2: var(--amarillo);
   --chart-3: var(--cafe);
   --chart-4: var(--rojo);
-  --chart-5: var(--arena);
+  --chart-5: var(--texto-suave);
 
   --radius: 0.5rem;
 
   --sidebar: var(--superficie);
   --sidebar-foreground: var(--texto);
-  --sidebar-primary: var(--azul);
+  --sidebar-primary: var(--celeste);
   --sidebar-primary-foreground: var(--blanco);
   --sidebar-accent: var(--realce);
   --sidebar-accent-foreground: var(--texto);
   --sidebar-border: var(--borde);
-  --sidebar-ring: var(--azul);
+  --sidebar-ring: var(--celeste);
 }
 
 @theme inline {
   --color-blanco: var(--blanco);
   --color-superficie: var(--superficie);
   --color-realce: var(--realce);
-  --color-arena: var(--arena);
   --color-borde: var(--borde);
   --color-borde-fuerte: var(--borde-fuerte);
   --color-texto: var(--texto);
   --color-texto-suave: var(--texto-suave);
   --color-logo: var(--logo);
-  --color-azul: var(--azul);
-  --color-azul-oscuro: var(--azul-oscuro);
-  --color-azul-claro: var(--azul-claro);
-  --color-azul-medio: var(--azul-medio);
+  --color-celeste: var(--celeste);
+  --color-celeste-oscuro: var(--celeste-oscuro);
+  --color-celeste-claro: var(--celeste-claro);
+  --color-celeste-medio: var(--celeste-medio);
   --color-amarillo: var(--amarillo);
   --color-amarillo-claro: var(--amarillo-claro);
   --color-cafe: var(--cafe);
@@ -167,6 +165,19 @@
   @apply border-b border-borde bg-white text-xs font-medium text-texto-suave;
 }
 
+/* Flotación lenta de las figuras de fondo (se detiene con movimiento reducido). */
+@keyframes flotar {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(0, -16px, 0);
+  }
+}
+@utility animate-flotar {
+  animation: flotar 9s ease-in-out infinite alternate;
+}
+
 /* Rótulo pequeño en mayúsculas (pasos, secciones). */
 @utility rotulo {
   @apply text-[11px] font-medium tracking-[0.04em] text-texto-suave uppercase;
@@ -194,6 +205,7 @@ body {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
@@ -227,7 +239,7 @@ dialog::backdrop {
     cursor: pointer;
   }
   ::selection {
-    background: var(--azul-medio);
+    background: var(--celeste-medio);
   }
 }
 

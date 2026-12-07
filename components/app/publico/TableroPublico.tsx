@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { Building2, CalendarCheck2, Network, Timer } from "lucide-react";
 import { Insignia } from "@/components/app/Insignia";
 import { AvisoError, Cargando, EncabezadoPagina, formatoFecha } from "@/components/app/Pagina";
-import { StatCards } from "@/components/app/StatCards";
+import { StatCards, TONO_ICONO } from "@/components/app/StatCards";
 import { api } from "@/lib/api";
 import { useCarga } from "@/lib/api/useCarga";
 
@@ -35,20 +35,20 @@ export function TableroPublico({ titulo = "Disponibilidad de hoy" }: { titulo?: 
       />
       <StatCards
         stats={[
-          { key: "sedes", label: "Sedes", value: new Set(datos.filas.map((f) => f.sedeId)).size, hint: "Atendiendo hoy", icon: Building2, tone: "text-azul" },
-          { key: "libres", label: "Cupos libres", value: libres, hint: `De ${capacidad} cupos del día`, icon: CalendarCheck2, tone: "text-azul" },
-          { key: "espera", label: "Espera promedio", value: `${espera} min`, hint: "Desde la llegada con turno", icon: Timer, tone: "text-cafe" },
+          { key: "sedes", label: "Sedes", value: new Set(datos.filas.map((f) => f.sedeId)).size, hint: "Atendiendo hoy", icon: Building2, tone: TONO_ICONO.celeste },
+          { key: "libres", label: "Cupos libres", value: libres, hint: `De ${capacidad} cupos del día`, icon: CalendarCheck2, tone: TONO_ICONO.verde },
+          { key: "espera", label: "Espera promedio", value: `${espera} min`, hint: "Desde la llegada con turno", icon: Timer, tone: TONO_ICONO.amarillo },
           {
             key: "registro",
             label: "Registro nacional",
             value: caido ? "Contingencia" : "En línea",
             hint: caido ? `${datos.integracion.pendientes} cierres en cola` : "Cierres al instante",
             icon: Network,
-            tone: caido ? "text-rojo" : "text-verde",
+            tone: caido ? TONO_ICONO.rojo : TONO_ICONO.celeste,
           },
         ]}
       />
-      <div className="panel overflow-x-auto">
+      <div className="panel animate-in overflow-x-auto duration-500 fill-mode-both fade-in slide-in-from-bottom-2 [animation-delay:240ms]">
         <table className="w-full min-w-[640px] text-sm">
           <thead>
             <tr className="table-head text-left">

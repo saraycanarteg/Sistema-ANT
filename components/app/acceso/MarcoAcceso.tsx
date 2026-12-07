@@ -1,7 +1,9 @@
 import { CalendarCheck2, Fingerprint, Landmark, ReceiptText, ScrollText, Split } from "lucide-react";
 import Link from "next/link";
 import { Insignia } from "@/components/app/Insignia";
+import { FondoOndas } from "@/components/app/Fondo";
 import { Marca } from "@/components/app/Marca";
+import { TONO_ICONO } from "@/components/app/StatCards";
 import { PalabrasRotativas } from "./PalabrasRotativas";
 
 const CONTENIDO = {
@@ -33,7 +35,7 @@ function VistaOrden() {
     ["Tasa municipal", "Quito", "$15,50"],
   ];
   return (
-    <div aria-hidden className="w-full max-w-sm rounded-lg border border-borde bg-white text-[13px]">
+    <div aria-hidden className="w-full max-w-sm rounded-xl border border-borde bg-white text-[13px] shadow-[0_12px_32px_-16px_rgb(32_120_194/0.3)]">
       <div className="flex items-center justify-between border-b border-borde px-4 py-3">
         <span className="font-mono font-semibold tracking-wide">PDA-1005</span>
         <Insignia tono="info">Listo para pagar</Insignia>
@@ -48,7 +50,7 @@ function VistaOrden() {
           </li>
         ))}
       </ul>
-      <div className="flex items-center justify-between border-t border-borde bg-superficie px-4 py-3">
+      <div className="flex items-center justify-between rounded-b-xl border-t border-borde bg-celeste-claro px-4 py-3">
         <span className="font-semibold">Total, una sola orden</span>
         <span className="font-heading text-base tabular-nums">$165,90</span>
       </div>
@@ -64,7 +66,7 @@ function VistaBitacora() {
     ["09:02", "supervisor1", "Aprobó una prórroga", "PDB-2003"],
   ];
   return (
-    <div aria-hidden className="w-full max-w-sm rounded-lg border border-borde bg-white text-[13px]">
+    <div aria-hidden className="w-full max-w-sm rounded-xl border border-borde bg-white text-[13px] shadow-[0_12px_32px_-16px_rgb(32_120_194/0.3)]">
       <div className="flex items-center justify-between border-b border-borde px-4 py-3">
         <span className="font-semibold">Bitácora de hoy</span>
         <Insignia tono="exito">Cadena íntegra</Insignia>
@@ -92,21 +94,22 @@ export function MarcoAcceso({ variante, children }: { variante: keyof typeof CON
   const c = CONTENIDO[variante];
   return (
     <div className="grid min-h-dvh bg-white lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-      <aside className="hidden flex-col border-r border-borde bg-superficie px-12 py-10 lg:flex xl:px-16">
-        <Link href="/" className="w-fit rounded-md">
+      <aside className="relative hidden flex-col overflow-hidden border-r border-borde bg-white px-12 py-10 lg:flex xl:px-16">
+        <FondoOndas />
+        <Link href="/" className="relative w-fit rounded-md">
           <Marca detalle="titulo" />
         </Link>
-        <div className="my-auto flex flex-col gap-10 py-10">
+        <div className="relative my-auto flex animate-in flex-col gap-10 py-10 duration-500 fade-in slide-in-from-bottom-2">
           <p className="font-heading text-[40px] leading-[1.1] text-texto xl:text-[48px]">
             {c.lineas[0]}
             <br />
-            {c.lineas[1]} <PalabrasRotativas palabras={[...c.palabras]} className="text-azul" />
-            <span className="text-azul">.</span>
+            {c.lineas[1]} <PalabrasRotativas palabras={[...c.palabras]} className="text-celeste" />
+            <span className="text-amarillo">.</span>
           </p>
           <ul className="flex max-w-md flex-col gap-4">
-            {c.valores.map(({ icono: Icono, titulo, texto }) => (
+            {c.valores.map(({ icono: Icono, titulo, texto }, i) => (
               <li key={titulo} className="flex gap-3">
-                <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md border border-borde bg-white text-azul">
+                <span className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md ${[TONO_ICONO.celeste, TONO_ICONO.amarillo, TONO_ICONO.rojo][i]}`}>
                   <Icono aria-hidden className="size-4" />
                 </span>
                 <p className="text-texto-suave">
@@ -118,7 +121,7 @@ export function MarcoAcceso({ variante, children }: { variante: keyof typeof CON
           </ul>
           {variante === "ciudadano" ? <VistaOrden /> : <VistaBitacora />}
         </div>
-        <p className="text-xs text-texto-suave">Prototipo de hackathon para la ANT · Solo datos ficticios</p>
+        <p className="relative text-xs text-texto-suave">Prototipo de hackathon para la ANT · Solo datos ficticios</p>
       </aside>
 
       <main className="flex min-h-dvh flex-col px-6 py-8 sm:px-10 lg:px-14 lg:py-12">

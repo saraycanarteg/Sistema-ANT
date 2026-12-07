@@ -50,8 +50,8 @@ export function Pago() {
       {orden.error && <AvisoError error={orden.error} reintentar={orden.recargar} />}
       {!o && !orden.error && <Cargando texto="Preparando tu orden…" />}
       {o && (
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-          <Tarjeta titulo={`Orden ${o.id}`} icono={<ReceiptText aria-hidden className="text-azul" />}>
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <Tarjeta titulo={`Orden ${o.id}`} icono={<ReceiptText aria-hidden className="text-celeste" />}>
             <table className="w-full text-sm">
               <thead>
                 <tr className="table-head text-left">
@@ -104,7 +104,7 @@ export function Pago() {
                 </div>
               </Tarjeta>
             ) : (
-              <Tarjeta titulo="Pagar" icono={<CreditCard aria-hidden className="text-azul" />}>
+              <Tarjeta titulo="Pagar" icono={<CreditCard aria-hidden className="text-celeste" />}>
                 <p className="text-texto-suave">
                   Pasarela simulada para la demo. En producción se paga con tarjeta, transferencia o en ventanilla
                   bancaria con el número de orden.
