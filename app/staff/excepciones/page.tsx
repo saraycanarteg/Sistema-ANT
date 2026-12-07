@@ -158,7 +158,6 @@ export default function StaffExcepcionesPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <EncabezadoPagina
-        migas={[{ etiqueta: "Personal ANT", href: "/staff" }, { etiqueta: "Excepciones" }]}
         titulo="Excepciones controladas"
         descripcion="Reemplazan los turnos manuales: exigen motivo justificado, vigencia de 24 horas y doble aprobación de supervisores distintos del solicitante."
         estado={

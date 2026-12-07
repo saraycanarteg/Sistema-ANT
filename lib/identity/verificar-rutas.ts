@@ -15,43 +15,31 @@ function extraerCookie(res: Response): string {
   return setCookie.split(";")[0];
 }
 
-async function loginCiudadano(cedula: string): Promise<string> {
+async function iniciarSesion(
+  cuerpoOtp: { cedula: string } | { usuario: string; clave: string },
+  identificador: string,
+): Promise<string> {
   const r1 = await fetch(`${BASE_URL}/api/auth/otp`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ cedula }),
+    body: JSON.stringify(cuerpoOtp),
   });
-  assert.equal(r1.status, 200, `OTP ciudadano falló (${r1.status})`);
+  assert.equal(r1.status, 200, `OTP (${identificador}) falló (${r1.status})`);
   const otpBody = (await r1.json()) as { destino?: string; expiraEn?: string };
-  assert.ok(otpBody.destino && otpBody.expiraEn, "OTP ciudadano debe devolver { destino, expiraEn }");
+  assert.ok(otpBody.destino && otpBody.expiraEn, "OTP debe devolver { destino, expiraEn }");
 
   const r2 = await fetch(`${BASE_URL}/api/auth/verify`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ identificador: cedula, codigo: OTP_DEMO }),
+    body: JSON.stringify({ identificador, codigo: OTP_DEMO }),
   });
-  assert.equal(r2.status, 200, `Verify ciudadano falló (${r2.status})`);
+  assert.equal(r2.status, 200, `Verify (${identificador}) falló (${r2.status})`);
   return extraerCookie(r2);
 }
 
-async function loginPersonal(usuario: string): Promise<string> {
-  const r1 = await fetch(`${BASE_URL}/api/auth/otp`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ usuario, clave: CLAVE_PERSONAL_DEMO }),
-  });
-  assert.equal(r1.status, 200, `OTP personal (${usuario}) falló (${r1.status})`);
-  const otpBody = (await r1.json()) as { destino?: string; expiraEn?: string };
-  assert.ok(otpBody.destino && otpBody.expiraEn, "OTP personal debe devolver { destino, expiraEn }");
-
-  const r2 = await fetch(`${BASE_URL}/api/auth/verify`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ identificador: usuario, codigo: OTP_DEMO }),
-  });
-  assert.equal(r2.status, 200, `Verify personal (${usuario}) falló (${r2.status})`);
-  return extraerCookie(r2);
-}
+const loginCiudadano = (cedula: string) => iniciarSesion({ cedula }, cedula);
+const loginPersonal = (usuario: string) =>
+  iniciarSesion({ usuario, clave: CLAVE_PERSONAL_DEMO }, usuario);
 
 async function llamar(
   method: string,
@@ -136,7 +124,7 @@ async function main() {
     ["GET", "/api/pagos/dia"],
     ["POST", "/api/pagos/fuentes"],
     ["GET", "/api/turnos/del-dia"],
-    ["POST", "/api/turnos/capacidad"],
+    ["PATCH", "/api/turnos/capacidad"],
     ["GET", "/api/auditoria/eventos"],
     ["GET", "/api/auditoria/verificar"],
     ["GET", "/api/auditoria/exportar"],

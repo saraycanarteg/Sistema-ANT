@@ -184,7 +184,6 @@ export default function StaffRtvPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <EncabezadoPagina
-        migas={[{ etiqueta: "Personal ANT", href: "/staff" }, { etiqueta: "Centro RTV" }]}
         titulo="Centro de Revisión Técnica"
         descripcion="Check-in por QR de un solo uso, lectura directa desde los equipos de línea y re-revisión sin nuevo pago."
         estado={
