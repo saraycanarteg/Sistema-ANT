@@ -230,7 +230,7 @@ export default function StaffExcepcionesPage() {
                 <Label htmlFor="exc-tipo">Tipo de excepción</Label>
                 <Select value={tipo} onValueChange={(v) => v && setTipo(v as TipoExcepcion)}>
                   <SelectTrigger id="exc-tipo" className="w-full">
-                    <SelectValue />
+                    <SelectValue>{ETIQUETA_TIPO[tipo]}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {TIPOS_EXCEPCION.map((t) => (

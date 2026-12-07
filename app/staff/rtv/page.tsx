@@ -217,7 +217,7 @@ export default function StaffRtvPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleCheckin} className="grid gap-4 md:grid-cols-4 md:items-end">
+          <form onSubmit={handleCheckin} className="grid gap-4 md:grid-cols-4 md:items-start">
             <div className="space-y-1.5 md:col-span-2">
               <Label htmlFor="rtv-token">Token QR</Label>
               <Input
@@ -244,7 +244,7 @@ export default function StaffRtvPage() {
               <Label htmlFor="rtv-sede">Sede</Label>
               <Select value={sedeId} onValueChange={(v) => v && setSedeId(v)}>
                 <SelectTrigger id="rtv-sede" className="w-full">
-                  <SelectValue />
+                  <SelectValue>{NOMBRE_SEDE.get(sedeId) ?? sedeId}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {SEDES.map((sede) => (
