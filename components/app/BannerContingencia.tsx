@@ -14,11 +14,12 @@ export function BannerContingencia() {
 
   useEffect(() => {
     let vigente = true;
-    const consultar = () =>
-      api.integracion
+    const consultar = () => {
+      void api.integracion
         .estado()
         .then((e) => vigente && setEstado(e))
         .catch(() => undefined);
+    };
     consultar();
     const t = setInterval(consultar, CADA_MS);
     return () => {
