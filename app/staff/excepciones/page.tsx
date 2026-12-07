@@ -1,45 +1,34 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import {
-  AlertTriangle,
   CheckCircle2,
+  Clock,
+  FileWarning,
   PlusCircle,
   RefreshCw,
   ShieldCheck,
   XCircle,
 } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Aviso } from "@/components/app/Aviso";
+import { Boton } from "@/components/app/Boton";
+import { AreaTexto, Campo, Selector } from "@/components/app/Campo";
+import { Insignia } from "@/components/app/Insignia";
+import { useNotificar } from "@/components/app/Notificaciones";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Textarea } from "@/components/ui/textarea";
-import { ErrorApi, pedir } from "@/lib/api/cliente";
-import { type Excepcion, type Sesion, TIPOS_EXCEPCION, type TipoExcepcion } from "@/lib/contracts";
+  AvisoError,
+  Cargando,
+  EncabezadoPagina,
+  formatoFecha,
+  Tarjeta,
+  Vacio,
+} from "@/components/app/Pagina";
+import { ROL_ETIQUETA, useSesion } from "@/components/app/SesionProvider";
+import { StatCards, TONO_ICONO, type Stat } from "@/components/app/StatCards";
+import type { TonoEstado } from "@/components/app/estados";
+import { aErrorApi, type ErrorApi, pedir } from "@/lib/api/cliente";
+import { useCarga } from "@/lib/api/useCarga";
+import { type Excepcion, TIPOS_EXCEPCION, type TipoExcepcion } from "@/lib/contracts";
 
 interface ListaExcepcionesResponse {
   items: Excepcion[];
@@ -51,80 +40,76 @@ const ETIQUETA_TIPO: Record<TipoExcepcion, string> = {
   atencion_fuera_horario: "Atención fuera de horario",
 };
 
-const ETIQUETA_ESTADO: Record<
-  Excepcion["estado"],
-  { texto: string; variant: "default" | "secondary" | "destructive" | "outline" }
-> = {
-  pendiente: { texto: "Pendiente", variant: "outline" },
-  aprobada: { texto: "Aprobada (2/2)", variant: "default" },
-  rechazada: { texto: "Rechazada", variant: "destructive" },
-  vencida: { texto: "Vencida", variant: "secondary" },
+const ESTADO_EXCEPCION: Record<Excepcion["estado"], { texto: string; tono: TonoEstado }> = {
+  pendiente: { texto: "Pendiente", tono: "aviso" },
+  aprobada: { texto: "Aprobada (2/2)", tono: "exito" },
+  rechazada: { texto: "Rechazada", tono: "error" },
+  vencida: { texto: "Vencida", tono: "neutro" },
 };
 
-function extraerError(err: unknown): { codigo?: string; mensaje: string } {
-  if (err instanceof ErrorApi) {
-    return { codigo: err.codigo, mensaje: err.message };
-  }
-  return { mensaje: "No se pudo completar la operación" };
-}
-
 export default function StaffExcepcionesPage() {
-  const [sesion, setSesion] = useState<Sesion | null>(null);
-  const [items, setItems] = useState<Excepcion[]>([]);
-  const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState<{ codigo?: string; mensaje: string } | null>(null);
-  const [exito, setExito] = useState<string | null>(null);
+  const { sesion, tieneRol } = useSesion();
+  const notificar = useNotificar();
+  const { datos, error, cargando, recargar } = useCarga(
+    () => pedir<ListaExcepcionesResponse>("GET", "/api/excepciones"),
+    "excepciones-lista",
+  );
 
+  const [errorAccion, setErrorAccion] = useState<ErrorApi | null>(null);
   const [tipo, setTipo] = useState<TipoExcepcion>("anulacion_matricula");
   const [tramiteId, setTramiteId] = useState("");
   const [motivo, setMotivo] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [procesandoId, setProcesandoId] = useState<string | null>(null);
 
-  const recargar = useCallback(async () => {
-    setCargando(true);
-    setError(null);
-    try {
-      const data = await pedir<ListaExcepcionesResponse>("GET", "/api/excepciones");
-      setItems(data.items);
-    } catch (err) {
-      setError(extraerError(err));
-    } finally {
-      setCargando(false);
-    }
-  }, []);
+  const esSupervisor = tieneRol("supervisor");
+  const puedeSolicitar = tieneRol("rtv", "ventanilla", "supervisor");
+  const items = datos?.items ?? [];
 
-  useEffect(() => {
-    let cancelado = false;
-    Promise.all([
-      pedir<Sesion>("GET", "/api/auth/me"),
-      pedir<ListaExcepcionesResponse>("GET", "/api/excepciones"),
-    ])
-      .then(([me, lista]) => {
-        if (cancelado) return;
-        setSesion(me);
-        setItems(lista.items);
-      })
-      .catch((err) => {
-        if (cancelado) return;
-        setError(extraerError(err));
-      })
-      .finally(() => {
-        if (!cancelado) setCargando(false);
-      });
-    return () => {
-      cancelado = true;
-    };
-  }, []);
+  const pendientes = items.filter((i) => i.estado === "pendiente").length;
+  const aprobadas = items.filter((i) => i.estado === "aprobada").length;
+  const cerradasSinAprobar = items.filter(
+    (i) => i.estado === "rechazada" || i.estado === "vencida",
+  ).length;
 
-  const esSupervisor = sesion?.roles.includes("supervisor") ?? false;
-  const puedeSolicitar =
-    sesion?.roles.some((r) => r === "rtv" || r === "ventanilla" || r === "supervisor") ?? false;
+  const stats: Stat[] = [
+    {
+      key: "total",
+      label: "Tickets totales",
+      value: items.length,
+      hint: "Todos con rastro en bitácora",
+      icon: ShieldCheck,
+      tone: TONO_ICONO.celeste,
+    },
+    {
+      key: "pendientes",
+      label: "Pendientes",
+      value: pendientes,
+      hint: "Esperando firmas de 2 supervisores",
+      icon: Clock,
+      tone: TONO_ICONO.amarillo,
+    },
+    {
+      key: "aprobadas",
+      label: "Aprobadas (2/2)",
+      value: aprobadas,
+      hint: "Vigencia máxima de 24 horas",
+      icon: CheckCircle2,
+      tone: TONO_ICONO.verde,
+    },
+    {
+      key: "rechazadas",
+      label: "Rechazadas / vencidas",
+      value: cerradasSinAprobar,
+      hint: "Cerradas sin ejecución",
+      icon: XCircle,
+      tone: TONO_ICONO.rojo,
+    },
+  ];
 
   async function handleCrear(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setError(null);
-    setExito(null);
+    setErrorAccion(null);
     setEnviando(true);
     try {
       const creada = await pedir<Excepcion>("POST", "/api/excepciones", {
@@ -134,20 +119,17 @@ export default function StaffExcepcionesPage() {
       });
       setTramiteId("");
       setMotivo("");
-      setExito(
-        `Ticket ${creada.id.slice(0, 8)} creado. Requiere aprobación de 2 supervisores distintos del solicitante (vence en 24 h).`,
-      );
+      notificar(`Ticket ${creada.id.slice(0, 8)} creado. Requiere 2 supervisores distintos.`);
       await recargar();
     } catch (err) {
-      setError(extraerError(err));
+      setErrorAccion(aErrorApi(err));
     } finally {
       setEnviando(false);
     }
   }
 
   async function handleResolver(id: string, decision: "aprobar" | "rechazar") {
-    setError(null);
-    setExito(null);
+    setErrorAccion(null);
     setProcesandoId(id);
     try {
       const actualizada = await pedir<Excepcion>(
@@ -156,217 +138,203 @@ export default function StaffExcepcionesPage() {
         { decision },
       );
       if (decision === "rechazar") {
-        setExito(`Excepción ${id.slice(0, 8)} rechazada.`);
+        notificar(`Excepción ${id.slice(0, 8)} rechazada.`, "info");
       } else if (actualizada.estado === "aprobada") {
-        setExito(`Excepción ${id.slice(0, 8)} aprobada con doble firma (2/2).`);
+        notificar(`Excepción ${id.slice(0, 8)} aprobada con doble firma (2/2).`);
       } else {
-        setExito(
-          `Primera aprobación registrada (${actualizada.aprobadores.length}/2). Falta un segundo supervisor distinto.`,
+        notificar(
+          `Primera aprobación registrada (${actualizada.aprobadores.length}/2). Falta un segundo supervisor.`,
+          "info",
         );
       }
       await recargar();
     } catch (err) {
-      setError(extraerError(err));
+      setErrorAccion(aErrorApi(err));
     } finally {
       setProcesandoId(null);
     }
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Excepciones controladas</h1>
-          <p className="text-sm text-muted-foreground">
-            Reemplazan los turnos manuales: exigen ticket con motivo, vigencia de 24 horas y doble
-            aprobación de supervisores distintos del solicitante.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {sesion && (
-            <Badge variant="secondary">
-              {sesion.nombre} ({sesion.roles.join(", ")})
-            </Badge>
-          )}
-          <Button variant="outline" size="sm" onClick={() => void recargar()} disabled={cargando}>
-            <RefreshCw className="mr-2 size-4" />
+    <div className="mx-auto max-w-7xl space-y-6">
+      <EncabezadoPagina
+        migas={[{ etiqueta: "Personal ANT", href: "/staff" }, { etiqueta: "Excepciones" }]}
+        titulo="Excepciones controladas"
+        descripcion="Reemplazan los turnos manuales: exigen motivo justificado, vigencia de 24 horas y doble aprobación de supervisores distintos del solicitante."
+        estado={
+          sesion ? (
+            <Insignia tono={esSupervisor ? "info" : "neutro"}>
+              {sesion.roles.map((r) => ROL_ETIQUETA[r]).join(" · ")}
+            </Insignia>
+          ) : undefined
+        }
+        accion={
+          <Boton variante="contorno" onClick={() => void recargar()} cargando={cargando}>
+            <RefreshCw />
             Actualizar
-          </Button>
-        </div>
-      </div>
+          </Boton>
+        }
+      />
 
-      {error && (
-        <Alert variant="destructive">
-          <AlertTriangle className="size-4" />
-          <AlertTitle>{error.codigo ?? "Error"}</AlertTitle>
-          <AlertDescription>{error.mensaje}</AlertDescription>
-        </Alert>
-      )}
+      <StatCards stats={stats} />
 
-      {exito && (
-        <Alert>
-          <CheckCircle2 className="size-4" />
-          <AlertTitle>Operación registrada</AlertTitle>
-          <AlertDescription>{exito}</AlertDescription>
-        </Alert>
-      )}
+      {error && <AvisoError error={error} reintentar={() => void recargar()} />}
+      {errorAccion && <AvisoError error={errorAccion} />}
 
-      {puedeSolicitar && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <PlusCircle className="size-4" />
-              Nueva solicitud de excepción
-            </CardTitle>
-            <CardDescription>
-              Toda solicitud queda registrada en la bitácora y no puede ser autoaprobada.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleCrear} className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="exc-tipo">Tipo de excepción</Label>
-                <Select value={tipo} onValueChange={(v) => v && setTipo(v as TipoExcepcion)}>
-                  <SelectTrigger id="exc-tipo" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {TIPOS_EXCEPCION.map((t) => (
-                      <SelectItem key={t} value={t}>
-                        {ETIQUETA_TIPO[t]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="exc-tramite">ID de trámite (opcional)</Label>
-                <Input
-                  id="exc-tramite"
-                  value={tramiteId}
-                  onChange={(e) => setTramiteId(e.target.value)}
-                  placeholder="Ej. tramite-1"
-                />
-              </div>
-
-              <div className="space-y-1.5 md:col-span-2">
-                <Label htmlFor="exc-motivo">Motivo justificado (mínimo 10 caracteres)</Label>
-                <Textarea
-                  id="exc-motivo"
-                  value={motivo}
-                  onChange={(e) => setMotivo(e.target.value)}
-                  placeholder="Describe la causa operativa o documental que justifica la excepción..."
-                  minLength={10}
-                  required
-                />
-              </div>
-
-              <div className="md:col-span-2">
-                <Button type="submit" disabled={enviando}>
-                  {enviando ? "Registrando..." : "Crear ticket de excepción"}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      )}
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <ShieldCheck className="size-4" />
-            Tickets registrados
-          </CardTitle>
-          <CardDescription>
-            Cada aprobación exige rol supervisor distinto al solicitante y al primer aprobador.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+        <Tarjeta titulo="Tickets registrados" icono={<ShieldCheck className="text-celeste" />}>
           {cargando ? (
-            <div className="space-y-2">
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-            </div>
+            <Cargando texto="Cargando tickets de excepción…" />
           ) : items.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              No hay excepciones registradas todavía.
-            </p>
+            <Vacio titulo="Sin excepciones registradas" icono={<FileWarning />}>
+              Cuando alguien solicite una anulación de matrícula o reapertura de cupos aparecerá
+              aquí para revisión por dos supervisores.
+            </Vacio>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Ticket</TableHead>
-                  <TableHead>Tipo</TableHead>
-                  <TableHead>Trámite</TableHead>
-                  <TableHead>Motivo</TableHead>
-                  <TableHead>Solicitante</TableHead>
-                  <TableHead>Aprobaciones</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead>Vence</TableHead>
-                  {esSupervisor && <TableHead className="text-right">Acciones</TableHead>}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((item) => {
-                  const badge = ETIQUETA_ESTADO[item.estado];
-                  const ocupado = procesandoId === item.id;
-                  return (
-                    <TableRow key={item.id}>
-                      <TableCell className="font-mono text-xs">{item.id.slice(0, 8)}</TableCell>
-                      <TableCell>{ETIQUETA_TIPO[item.tipo]}</TableCell>
-                      <TableCell className="font-mono text-xs">{item.tramiteId ?? "—"}</TableCell>
-                      <TableCell className="max-w-xs whitespace-normal text-xs">
-                        {item.motivo}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs">{item.solicitanteId}</TableCell>
-                      <TableCell className="text-xs">
-                        <span className="font-medium">{item.aprobadores.length}/2</span>
-                        {item.aprobadores.length > 0 && (
-                          <span className="ml-1 text-muted-foreground">
-                            ({item.aprobadores.join(", ")})
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={badge.variant}>{badge.texto}</Badge>
-                      </TableCell>
-                      <TableCell className="font-mono text-xs">
-                        {item.venceEn.slice(0, 16).replace("T", " ")}
-                      </TableCell>
-                      {esSupervisor && (
-                        <TableCell className="text-right">
-                          {item.estado === "pendiente" && (
-                            <div className="flex justify-end gap-2">
-                              <Button
-                                size="sm"
-                                onClick={() => void handleResolver(item.id, "aprobar")}
-                                disabled={ocupado}
-                              >
-                                <CheckCircle2 className="mr-1 size-3.5" />
-                                Aprobar
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => void handleResolver(item.id, "rechazar")}
-                                disabled={ocupado}
-                              >
-                                <XCircle className="mr-1 size-3.5" />
-                                Rechazar
-                              </Button>
+            <div className="-mx-5 overflow-x-auto md:-mx-6">
+              <table className="w-full min-w-[700px] border-collapse text-left text-sm">
+                <thead>
+                  <tr className="table-head">
+                    <th className="py-2.5 pr-3 pl-5 md:pl-6">Ticket / Tipo</th>
+                    <th className="px-3 py-2.5">Trámite y motivo</th>
+                    <th className="px-3 py-2.5">Solicitante</th>
+                    <th className="px-3 py-2.5">Firmas</th>
+                    <th className="px-3 py-2.5">Estado</th>
+                    <th className="px-3 py-2.5">Vence</th>
+                    {esSupervisor && (
+                      <th className="py-2.5 pr-5 pl-3 text-right md:pr-6">Decisión</th>
+                    )}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-borde">
+                  {items.map((item) => {
+                    const est = ESTADO_EXCEPCION[item.estado];
+                    const ocupado = procesandoId === item.id;
+                    return (
+                      <tr key={item.id} className="transition-colors hover:bg-superficie/70">
+                        <td className="py-3 pr-3 pl-5 md:pl-6">
+                          <div className="font-medium text-texto">{ETIQUETA_TIPO[item.tipo]}</div>
+                          <div className="font-mono text-xs text-texto-suave">
+                            {item.id.slice(0, 8)}
+                          </div>
+                        </td>
+                        <td className="max-w-xs px-3 py-3">
+                          {item.tramiteId && (
+                            <div className="font-mono text-xs text-celeste-oscuro">
+                              {item.tramiteId}
                             </div>
                           )}
-                        </TableCell>
-                      )}
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                          <p className="text-xs leading-relaxed text-texto-suave">{item.motivo}</p>
+                        </td>
+                        <td className="px-3 py-3 font-mono text-xs text-texto">
+                          {item.solicitanteId}
+                        </td>
+                        <td className="px-3 py-3 text-xs">
+                          <div className="font-mono font-semibold text-texto">
+                            {item.aprobadores.length}/2
+                          </div>
+                          {item.aprobadores.length > 0 && (
+                            <div className="font-mono text-[11px] text-texto-suave">
+                              {item.aprobadores.join(", ")}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3 py-3">
+                          <Insignia tono={est.tono}>{est.texto}</Insignia>
+                        </td>
+                        <td className="px-3 py-3 text-xs whitespace-nowrap text-texto-suave">
+                          {formatoFecha(item.venceEn, true)}
+                        </td>
+                        {esSupervisor && (
+                          <td className="py-3 pr-5 pl-3 text-right md:pr-6">
+                            {item.estado === "pendiente" ? (
+                              <div className="flex justify-end gap-1.5">
+                                <Boton
+                                  variante="primario"
+                                  onClick={() => void handleResolver(item.id, "aprobar")}
+                                  cargando={ocupado}
+                                  className="min-h-8 px-2.5 py-1 text-xs"
+                                >
+                                  <CheckCircle2 />
+                                  Aprobar
+                                </Boton>
+                                <Boton
+                                  variante="peligro"
+                                  onClick={() => void handleResolver(item.id, "rechazar")}
+                                  cargando={ocupado}
+                                  className="min-h-8 px-2.5 py-1 text-xs"
+                                >
+                                  <XCircle />
+                                  Rechazar
+                                </Boton>
+                              </div>
+                            ) : (
+                              <span className="text-xs text-texto-suave">—</span>
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
-        </CardContent>
-      </Card>
+        </Tarjeta>
+
+        <aside className="space-y-4">
+          <Tarjeta titulo="Nueva solicitud" icono={<PlusCircle className="text-celeste" />}>
+            {puedeSolicitar ? (
+              <form onSubmit={handleCrear} className="space-y-4">
+                <Selector
+                  etiqueta="Tipo de excepción"
+                  value={tipo}
+                  onChange={(e) => setTipo(e.target.value as TipoExcepcion)}
+                >
+                  {TIPOS_EXCEPCION.map((t) => (
+                    <option key={t} value={t}>
+                      {ETIQUETA_TIPO[t]}
+                    </option>
+                  ))}
+                </Selector>
+
+                <Campo
+                  etiqueta="ID de trámite"
+                  ayuda="Opcional; obligatorio si es anulación de matrícula."
+                  value={tramiteId}
+                  onChange={(e) => setTramiteId(e.target.value)}
+                  placeholder="tramite-1"
+                />
+
+                <AreaTexto
+                  etiqueta="Motivo justificado"
+                  ayuda="Mínimo 10 caracteres. Queda en la bitácora."
+                  value={motivo}
+                  onChange={(e) => setMotivo(e.target.value)}
+                  placeholder="Describe la causa operativa o documental que respalda la excepción…"
+                  minLength={10}
+                  obligatorio
+                />
+
+                <Boton type="submit" variante="primario" cargando={enviando} className="w-full">
+                  <PlusCircle />
+                  Crear ticket de excepción
+                </Boton>
+              </form>
+            ) : (
+              <Aviso tono="info" titulo="Vista de auditoría">
+                El rol auditor consulta todos los tickets en solo lectura y no crea ni aprueba
+                excepciones.
+              </Aviso>
+            )}
+          </Tarjeta>
+
+          <Aviso tono="aviso" titulo="Regla contra autoaprobación">
+            Quien crea el ticket no puede aprobarlo. Se requieren firmas de{" "}
+            <strong className="text-texto">dos supervisores distintos</strong> antes de 24 horas.
+          </Aviso>
+        </aside>
+      </div>
     </div>
   );
 }
