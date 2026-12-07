@@ -9,15 +9,15 @@ export function EncabezadoAcceso({
   descripcion?: React.ReactNode;
 }) {
   return (
-    <div className="mb-7 space-y-2">
+    <div className="mb-6 flex flex-col gap-2">
       {etiqueta && (
-        <p className="mb-4 flex items-center gap-2 text-xs font-semibold tracking-wider text-azul-oscuro uppercase">
-          <span aria-hidden className="size-2 animate-pulse rounded-full bg-azul" />
-          {etiqueta}
+        <p className="mb-2 inline-flex w-fit items-center gap-2 rounded border border-borde bg-white px-2 py-1">
+          <span aria-hidden className="size-1.5 rounded-full bg-rojo" />
+          <span className="rotulo">{etiqueta}</span>
         </p>
       )}
-      <h1 className="text-[26px] leading-tight font-bold tracking-tight text-balance">{titulo}</h1>
-      {descripcion && <p className="text-sm leading-relaxed text-pretty text-muted-foreground">{descripcion}</p>}
+      <h1 className="font-heading text-[28px] leading-tight text-balance">{titulo}</h1>
+      {descripcion && <p className="text-[15px] leading-relaxed text-pretty text-texto-suave">{descripcion}</p>}
     </div>
   );
 }

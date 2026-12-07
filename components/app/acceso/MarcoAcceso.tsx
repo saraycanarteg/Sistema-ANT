@@ -1,4 +1,6 @@
 import { CalendarCheck2, Fingerprint, Landmark, ReceiptText, ScrollText, Split } from "lucide-react";
+import Link from "next/link";
+import { Insignia } from "@/components/app/Insignia";
 import { Marca } from "@/components/app/Marca";
 import { PalabrasRotativas } from "./PalabrasRotativas";
 
@@ -7,9 +9,9 @@ const CONTENIDO = {
     lineas: ["Tu matrícula,", "sin"],
     palabras: ["filas", "tramitadores", "sorpresas"],
     valores: [
-      { icono: Landmark, titulo: "Una sola puerta", texto: "Ves en una pantalla lo que debes al SRI, la ANT, tu municipio y la prefectura." },
-      { icono: ReceiptText, titulo: "Pagas antes del turno", texto: "Una sola orden de pago. El turno se reserva solo con el pago verificado." },
-      { icono: CalendarCheck2, titulo: "Turnos sin intermediarios", texto: "Cupos exactos por sede y un QR de un solo uso: nadie puede revender tu turno." },
+      { icono: Landmark, titulo: "Una sola puerta", texto: "Lo que debes al SRI, la ANT, tu municipio y la prefectura, en una pantalla." },
+      { icono: ReceiptText, titulo: "Pagas antes del turno", texto: "Una sola orden. El turno se reserva solo con el pago verificado." },
+      { icono: CalendarCheck2, titulo: "Turnos sin intermediarios", texto: "Cupos exactos y un QR de un solo uso: nadie puede revender tu turno." },
     ],
   },
   personal: {
@@ -23,64 +25,108 @@ const CONTENIDO = {
   },
 } as const;
 
-// Tarjeta blanca: figuras translúcidas, sobre todo azul, luego verde y un toque mínimo de amarillo.
-const FIGURAS = (
-  <div aria-hidden className="pointer-events-none absolute inset-0">
-    <svg viewBox="0 0 500 700" preserveAspectRatio="none" className="absolute -bottom-20 -left-12 h-[140%] w-[140%]">
-      <path d="M-40 750C60 620 40 450 140 330C230 220 380 200 420 50C440-30 430-80 430-80L-80-80-80 750Z" className="fill-tinte-celeste opacity-25" />
-      <path d="M-60 770C-10 670 10 570 70 470C150 340 250 300 270 170C285 70 240-30 240-30L-80-30-80 770Z" className="fill-tinte-celeste-fuerte opacity-20" />
-      <path d="M-60 780C-30 710-10 630 30 550C90 430 170 380 180 260C190 150 150 20 150 20L-80 20-80 780Z" className="fill-tinte-verde opacity-25" />
-    </svg>
-    <div className="absolute -top-24 -right-24 size-72 rounded-full bg-tinte-celeste opacity-25 blur-3xl" />
-    <div className="absolute right-6 -bottom-16 size-40 rounded-full bg-tinte-amarillo opacity-20 blur-3xl" />
-  </div>
-);
+/** Vista previa del producto (datos ficticios): la orden unificada que ve el ciudadano. */
+function VistaOrden() {
+  const filas = [
+    ["Impuesto a la propiedad", "SRI", "$120,40"],
+    ["Tasa de matrícula", "ANT", "$30,00"],
+    ["Tasa municipal", "Quito", "$15,50"],
+  ];
+  return (
+    <div aria-hidden className="w-full max-w-sm rounded-lg border border-borde bg-white text-[13px]">
+      <div className="flex items-center justify-between border-b border-borde px-4 py-3">
+        <span className="font-mono font-semibold tracking-wide">PDA-1005</span>
+        <Insignia tono="info">Listo para pagar</Insignia>
+      </div>
+      <ul className="divide-y divide-borde">
+        {filas.map(([c, e, v]) => (
+          <li key={c} className="flex items-center justify-between gap-3 px-4 py-2.5">
+            <span>
+              {c} <span className="text-texto-suave">· {e}</span>
+            </span>
+            <span className="font-mono tabular-nums">{v}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="flex items-center justify-between border-t border-borde bg-superficie px-4 py-3">
+        <span className="font-semibold">Total, una sola orden</span>
+        <span className="font-heading text-base tabular-nums">$165,90</span>
+      </div>
+    </div>
+  );
+}
+
+/** Vista previa del panel del personal (datos ficticios): la bitácora encadenada. */
+function VistaBitacora() {
+  const filas = [
+    ["08:31", "rtv1", "Registró RTV aprobada", "PDA-1005"],
+    ["08:44", "ventanilla1", "Cerró la matrícula", "PDA-1005"],
+    ["09:02", "supervisor1", "Aprobó una prórroga", "PDB-2003"],
+  ];
+  return (
+    <div aria-hidden className="w-full max-w-sm rounded-lg border border-borde bg-white text-[13px]">
+      <div className="flex items-center justify-between border-b border-borde px-4 py-3">
+        <span className="font-semibold">Bitácora de hoy</span>
+        <Insignia tono="exito">Cadena íntegra</Insignia>
+      </div>
+      <ul className="divide-y divide-borde">
+        {filas.map(([h, u, a, p]) => (
+          <li key={h} className="grid grid-cols-[3rem_1fr_auto] items-center gap-2 px-4 py-2.5">
+            <span className="font-mono text-texto-suave">{h}</span>
+            <span>
+              {a} <span className="text-texto-suave">· {u}</span>
+            </span>
+            <span className="font-mono text-texto-suave">{p}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 /**
- * Pantallas de acceso (layout de acceso del hackathon): tarjeta con los valores a la izquierda en
- * escritorio y el formulario a la derecha. En móvil solo se ve el formulario, con la marca arriba.
+ * Pantallas de acceso: panel claro con la propuesta de valor y una vista previa del producto a la
+ * izquierda (escritorio) y el formulario a la derecha. En móvil solo se ve el formulario.
  */
 export function MarcoAcceso({ variante, children }: { variante: keyof typeof CONTENIDO; children: React.ReactNode }) {
   const c = CONTENIDO[variante];
   return (
-    <div className="grid min-h-dvh bg-background lg:grid-cols-2">
-      <div className="hidden p-4 lg:block">
-        <aside className="sticky top-4 flex h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-3xl border bg-white p-10 text-foreground xl:p-14">
-          {FIGURAS}
-          <Marca className="relative z-10" />
-          <div className="relative z-10 my-auto flex flex-col gap-12 py-10">
-            <p className="max-w-[10em] text-[40px] leading-[1.12] font-bold tracking-tight xl:text-[52px] 2xl:text-6xl">
-              {c.lineas[0]}
-              <br />
-              {c.lineas[1]}
-              <br />
-              <PalabrasRotativas palabras={[...c.palabras]} className="text-azul-oscuro" />
-              <span className="text-azul-oscuro">.</span>
-            </p>
-            <ul className="max-w-md space-y-5">
-              {c.valores.map(({ icono: Icono, titulo, texto }) => (
-                <li key={titulo} className="flex gap-3.5">
-                  <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-control border border-azul/15 bg-azul-claro text-azul-oscuro shadow-xs">
-                    <Icono aria-hidden className="size-[18px]" />
-                  </span>
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    <span className="block text-[15px] font-semibold text-foreground">{titulo}</span>
-                    {texto}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <p className="relative z-10 border-t border-foreground/10 pt-6 text-xs font-medium text-foreground/70">
-            Prototipo de hackathon para la ANT · Solo datos ficticios
+    <div className="grid min-h-dvh bg-white lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+      <aside className="hidden flex-col border-r border-borde bg-superficie px-12 py-10 lg:flex xl:px-16">
+        <Link href="/" className="w-fit rounded-md">
+          <Marca detalle="titulo" />
+        </Link>
+        <div className="my-auto flex flex-col gap-10 py-10">
+          <p className="font-heading text-[40px] leading-[1.1] text-texto xl:text-[48px]">
+            {c.lineas[0]}
+            <br />
+            {c.lineas[1]} <PalabrasRotativas palabras={[...c.palabras]} className="text-azul" />
+            <span className="text-azul">.</span>
           </p>
-        </aside>
-      </div>
+          <ul className="flex max-w-md flex-col gap-4">
+            {c.valores.map(({ icono: Icono, titulo, texto }) => (
+              <li key={titulo} className="flex gap-3">
+                <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md border border-borde bg-white text-azul">
+                  <Icono aria-hidden className="size-4" />
+                </span>
+                <p className="text-texto-suave">
+                  <span className="block font-semibold text-texto">{titulo}</span>
+                  {texto}
+                </p>
+              </li>
+            ))}
+          </ul>
+          {variante === "ciudadano" ? <VistaOrden /> : <VistaBitacora />}
+        </div>
+        <p className="text-xs text-texto-suave">Prototipo de hackathon para la ANT · Solo datos ficticios</p>
+      </aside>
 
       <main className="flex min-h-dvh flex-col px-6 py-8 sm:px-10 lg:px-14 lg:py-12">
-        <Marca className="lg:hidden" />
+        <Link href="/" className="w-fit rounded-md lg:hidden">
+          <Marca detalle="titulo" />
+        </Link>
         <div className="flex flex-1 items-center justify-center py-10">
-          <div className="w-full max-w-[440px]">{children}</div>
+          <div className="w-full max-w-[420px]">{children}</div>
         </div>
       </main>
     </div>

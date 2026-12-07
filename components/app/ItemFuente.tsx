@@ -11,31 +11,34 @@ function apariencia(item: ItemPrevalidacion): { tono: TonoEstado; texto: string;
   return { tono: "exito", texto: "Al día", icono: <CircleCheck /> };
 }
 
-/** Fila de la prevalidación: concepto, entidad que responde, estado, valor y siguiente paso. */
+/**
+ * Fila de la prevalidación (va dentro de una lista con divisores): concepto, entidad, estado,
+ * valor y siguiente paso. Las filas que piden atención llevan un fondo suave.
+ */
 export function ItemFuente({ item }: { item: ItemPrevalidacion }) {
   const a = apariencia(item);
-  const destacado = a.tono === "error" ? "border-rojo/40 bg-rojo-claro/60" : a.tono === "aviso" ? "border-amarillo bg-amarillo-claro/60" : "border-borde bg-white";
+  const fondo = a.tono === "error" ? "bg-rojo-claro/60" : a.tono === "aviso" ? "bg-amarillo-claro/70" : "bg-white";
   return (
-    <li className={`flex flex-col gap-2 rounded-lg border px-4 py-3 sm:flex-row sm:items-start sm:justify-between ${destacado}`}>
+    <li className={`flex flex-col gap-2 px-4 py-3.5 sm:flex-row sm:items-start sm:justify-between ${fondo}`}>
       <div className="min-w-0">
-        <p className="flex flex-wrap items-center gap-2 font-medium text-texto">
+        <p className="flex flex-wrap items-center gap-x-2 font-medium text-texto">
           {CONCEPTO[item.concepto]}
-          <span className="font-mono text-[11px] tracking-wide text-texto-suave uppercase">{item.entidad}</span>
+          <span className="text-xs font-normal text-texto-suave">· {item.entidad}</span>
         </p>
-        <p className="text-sm text-texto-suave">{item.detalle}</p>
+        <p className="mt-0.5 text-[13px] text-texto-suave">{item.detalle}</p>
         {item.siguientePaso && (
-          <p className="mt-1 text-sm font-medium text-texto">
-            <span className="text-texto-suave">Qué hacer: </span>
+          <p className="mt-1.5 text-[13px] text-texto">
+            <span className="font-semibold">Qué hacer: </span>
             {item.siguientePaso}
           </p>
         )}
       </div>
-      <div className="flex shrink-0 items-center gap-3 sm:flex-col sm:items-end sm:gap-1">
+      <div className="flex shrink-0 items-center gap-3 sm:flex-col sm:items-end sm:gap-1.5">
         <Insignia tono={a.tono} icono={a.icono}>
           {a.texto}
         </Insignia>
         {item.estado === "pendiente" && item.valorUsd > 0 && (
-          <span className="font-heading text-base tabular-nums">{usd(item.valorUsd)}</span>
+          <span className="font-mono text-sm font-medium tabular-nums">{usd(item.valorUsd)}</span>
         )}
       </div>
     </li>

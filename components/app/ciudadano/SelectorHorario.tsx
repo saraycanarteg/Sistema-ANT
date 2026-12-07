@@ -102,11 +102,11 @@ export function SelectorHorario({
         ))}
       </Selector>
       {sede?.porConvenio && (
-        <Aviso titulo="Sede compartida por convenio">Tu municipio tiene convenio con esta sede: te atienden igual.</Aviso>
+        <Aviso tono="neutro" titulo="Sede compartida por convenio">Tu municipio tiene convenio con esta sede: te atienden igual.</Aviso>
       )}
 
       <div className={compacto ? "flex flex-col gap-4" : "grid gap-5 lg:grid-cols-[auto_minmax(0,1fr)]"}>
-        <div className="w-fit rounded-xl border border-borde bg-white">
+        <div className="w-fit rounded-lg border border-borde bg-white">
           <Calendar
             mode="single"
             locale={es}
@@ -128,7 +128,7 @@ export function SelectorHorario({
           {fecha && slots.error && <AvisoError error={slots.error} reintentar={slots.recargar} />}
           {fecha && !slots.cargando && !slots.error && (
             <div className="flex flex-col gap-3">
-              <p className="font-medium first-letter:uppercase">{formatoDia(fecha)}</p>
+              <p className="font-semibold first-letter:uppercase">{formatoDia(fecha)}</p>
               {lista.length === 0 && <Vacio titulo="La sede no atiende ese día" />}
               {lista.length > 0 && (
                 <ul className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2" aria-label="Horarios">
@@ -141,9 +141,9 @@ export function SelectorHorario({
                           disabled={quedan === 0}
                           aria-pressed={elegido?.id === s.id}
                           onClick={() => setElegido(s)}
-                          className="flex min-h-14 w-full flex-col items-center justify-center rounded-lg border border-borde bg-white px-2 py-1.5 hover:border-azul hover:bg-azul-claro disabled:cursor-not-allowed disabled:bg-superficie disabled:text-texto-suave disabled:line-through aria-pressed:border-azul aria-pressed:bg-azul aria-pressed:text-white"
+                          className="flex min-h-14 w-full flex-col items-center justify-center rounded-md border border-borde bg-white px-2 py-1.5 transition-colors duration-100 hover:border-azul-medio hover:bg-azul-claro disabled:cursor-not-allowed disabled:border-transparent disabled:bg-superficie disabled:text-texto-suave disabled:line-through aria-pressed:border-azul aria-pressed:bg-azul aria-pressed:text-white"
                         >
-                          <span className="font-mono font-semibold">{s.hora}</span>
+                          <span className="font-mono text-[13px] font-semibold">{s.hora}</span>
                           <span className="text-[11px]">{quedan === 0 ? "Lleno" : `${quedan} cupo${quedan === 1 ? "" : "s"}`}</span>
                         </button>
                       </li>

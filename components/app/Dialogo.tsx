@@ -34,23 +34,23 @@ export function Dialogo({
       ref={ref}
       aria-labelledby={idTitulo}
       onClose={alCerrar}
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-xl border border-borde bg-white p-0 text-texto shadow-xl"
+      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-xl border border-borde bg-white p-0 text-texto shadow-2xl shadow-black/10"
     >
-      <div className="flex items-start justify-between gap-4 border-b border-borde px-6 py-4">
-        <h2 id={idTitulo} className="text-lg font-semibold text-azul">
+      <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-1">
+        <h2 id={idTitulo} className="font-heading text-lg text-texto">
           {titulo}
         </h2>
         <button
           type="button"
           onClick={alCerrar}
-          className="-m-2 rounded-md p-2 text-texto-suave hover:bg-superficie"
+          className="-m-1.5 flex size-8 items-center justify-center rounded-md text-texto-suave hover:bg-realce hover:text-texto"
           aria-label="Cerrar"
         >
           <span aria-hidden>✕</span>
         </button>
       </div>
-      <div className="px-6 py-5">{children}</div>
-      {pie && <div className="flex flex-wrap justify-end gap-3 border-t border-borde px-6 py-4">{pie}</div>}
+      <div className="px-6 py-4">{children}</div>
+      {pie && <div className="flex flex-wrap justify-end gap-2 px-6 pt-2 pb-5">{pie}</div>}
     </dialog>
   );
 }

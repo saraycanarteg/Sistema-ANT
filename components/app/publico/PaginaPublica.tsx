@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { LogIn } from "lucide-react";
 import { BotonEnlace } from "@/components/app/Boton";
 import { Marca } from "@/components/app/Marca";
@@ -11,19 +12,28 @@ const ENLACES = [
   { href: "/privacidad", etiqueta: "Privacidad" },
 ];
 
-/** Páginas sin sesión (inicio, tablero, privacidad): barra con la marca y el acceso. */
-export function PaginaPublica({ children }: { children: React.ReactNode }) {
+/**
+ * Páginas sin sesión (inicio, tablero, privacidad): barra blanca con la marca y el acceso.
+ * `ancho="lleno"` deja que la página arme sus propias franjas (el inicio).
+ */
+export function PaginaPublica({ children, ancho = "centrado" }: { children: React.ReactNode; ancho?: "centrado" | "lleno" }) {
   const { sesion } = useSesion();
+  const ruta = usePathname();
   return (
-    <div className="fondo-app flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-40 border-b border-borde bg-white/90 backdrop-blur-xl">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-8">
-          <Link href="/" className="rounded-xl">
+    <div className="flex min-h-dvh flex-col bg-white">
+      <header className="sticky top-0 z-40 border-b border-borde bg-white">
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 md:px-8">
+          <Link href="/" className="rounded-md">
             <Marca detalle="titulo" />
           </Link>
-          <nav aria-label="Principal" className="flex flex-wrap items-center gap-1">
+          <nav aria-label="Principal" className="flex items-center gap-1 sm:gap-2">
             {ENLACES.map((e) => (
-              <Link key={e.href} href={e.href} className="rounded-full px-3 py-2 text-sm font-medium text-texto hover:bg-azul-claro">
+              <Link
+                key={e.href}
+                href={e.href}
+                aria-current={ruta === e.href ? "page" : undefined}
+                className="hidden rounded-md px-2.5 py-2 text-sm font-semibold text-texto-suave hover:bg-realce hover:text-texto aria-[current=page]:text-azul sm:inline-flex"
+              >
                 {e.etiqueta}
               </Link>
             ))}
@@ -40,15 +50,22 @@ export function PaginaPublica({ children }: { children: React.ReactNode }) {
           </nav>
         </div>
       </header>
-      <main id="contenido" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 md:px-8">
-        {children}
+      <main id="contenido" className="flex flex-1 flex-col">
+        {ancho === "lleno" ? children : <div className="mx-auto w-full max-w-6xl px-4 py-10 md:px-8 md:py-12">{children}</div>}
       </main>
-      <footer className="border-t border-borde bg-white/70">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-texto-suave md:px-8">
+      <footer className="border-t border-borde bg-superficie">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-5 text-[13px] text-texto-suave sm:flex-row sm:items-center sm:justify-between md:px-8">
           <span>Prototipo de hackathon para la ANT · Solo datos ficticios</span>
-          <Link href="/staff/ingresar" className="hover:text-azul-oscuro hover:underline">
-            Acceso del personal
-          </Link>
+          <nav aria-label="Pie de página" className="flex flex-wrap gap-x-5 gap-y-2 font-semibold">
+            {ENLACES.map((e) => (
+              <Link key={e.href} href={e.href} className="hover:text-azul sm:hidden">
+                {e.etiqueta}
+              </Link>
+            ))}
+            <Link href="/staff/ingresar" className="hover:text-azul">
+              Acceso del personal
+            </Link>
+          </nav>
         </div>
       </footer>
     </div>

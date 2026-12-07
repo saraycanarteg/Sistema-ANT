@@ -1,19 +1,18 @@
 import Link from "next/link";
 
-type Variante = "primario" | "secundario" | "contorno" | "exito" | "peligro" | "fantasma";
+type Variante = "primario" | "secundario" | "contorno" | "peligro" | "fantasma";
 
 const ESTILOS: Record<Variante, string> = {
   primario: "bg-azul text-white hover:bg-azul-oscuro",
-  secundario: "bg-azul-claro text-azul-oscuro hover:bg-azul/15",
+  secundario: "bg-azul-claro text-azul-oscuro hover:bg-azul-medio",
   contorno: "bg-white text-texto border border-borde hover:bg-superficie",
-  exito: "bg-verde text-white hover:brightness-95",
-  peligro: "bg-white text-rojo border border-rojo/60 hover:bg-rojo-claro",
-  fantasma: "bg-transparent text-azul-oscuro hover:bg-azul-claro",
+  peligro: "bg-white text-rojo border border-borde hover:border-rojo/40 hover:bg-rojo-claro",
+  fantasma: "bg-transparent text-texto-suave hover:bg-realce hover:text-texto",
 };
 
 // 40 px de alto: supera el mínimo de 24 px de WCAG 2.5.8 sin agrandar la interfaz.
 const BASE =
-  "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0";
+  "inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition-colors duration-100 disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0";
 
 interface BotonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variante?: Variante;

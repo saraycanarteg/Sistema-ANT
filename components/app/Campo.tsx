@@ -1,7 +1,7 @@
 import { useId } from "react";
 
 const CONTROL =
-  "w-full rounded-lg border border-borde-fuerte bg-white px-3 py-2 text-sm text-texto placeholder:text-texto-suave/80 aria-[invalid=true]:border-rojo";
+  "min-h-10 w-full rounded-md border border-borde-fuerte bg-white px-3 py-2 text-sm text-texto transition-colors duration-100 placeholder:text-texto-suave/80 hover:bg-superficie focus:bg-white aria-[invalid=true]:border-rojo";
 
 interface CampoBase {
   etiqueta: string;
@@ -19,8 +19,8 @@ function Envoltura({
   children,
 }: CampoBase & { id: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="font-medium">
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-[13px] font-semibold">
         {etiqueta}
         {obligatorio && (
           <span className="text-rojo" aria-hidden>

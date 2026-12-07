@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 /** Clases de los controles de las pantallas de acceso (alto 44 px, borde ≥ 3:1). */
 export const claseControl =
-  "h-11 rounded-control border-input bg-card px-3.5 text-[15px] shadow-xs placeholder:text-muted-foreground/70 md:text-sm";
+  "h-11 rounded-md border-input bg-white px-3.5 text-[15px] shadow-none placeholder:text-muted-foreground/70 md:text-sm";
 
 /**
  * Campo de las pantallas de acceso: etiqueta, ícono decorativo, mostrar/ocultar contraseña

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { CalendarClock, CalendarX2, Printer } from "lucide-react";
+import { CalendarClock, CalendarDays, CalendarX2, Clock, MapPin, Printer } from "lucide-react";
 import { Aviso } from "@/components/app/Aviso";
 import { Boton } from "@/components/app/Boton";
 import { Dialogo } from "@/components/app/Dialogo";
@@ -78,12 +78,12 @@ export function DetalleTurno() {
       <div className="grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
         <TarjetaQR valor={turno.qr} leyenda="Muéstralo al llegar. Sirve una sola vez y solo para este turno." />
         <div className="flex flex-col gap-5">
-          <Tarjeta titulo="Detalle" acento="azul">
-            <dl className="grid gap-2 sm:grid-cols-2">
-              <Dato etiqueta="Sede" valor={sede?.nombre ?? turno.sedeId} />
-              <Dato etiqueta="Día" valor={<span className="first-letter:uppercase">{formatoDia(turno.fecha)}</span>} />
-              <Dato etiqueta="Hora" valor={turno.hora} mono />
-              <Dato etiqueta="Reprogramaciones" valor={`${turno.reprogramaciones} de ${max} gratuitas`} />
+          <Tarjeta titulo="Detalle">
+            <dl>
+              <Dato etiqueta="Sede" icono={<MapPin aria-hidden />} valor={sede?.nombre ?? turno.sedeId} />
+              <Dato etiqueta="Día" icono={<CalendarDays aria-hidden />} valor={<span className="first-letter:uppercase">{formatoDia(turno.fecha)}</span>} />
+              <Dato etiqueta="Hora" icono={<Clock aria-hidden />} valor={turno.hora} mono />
+              <Dato etiqueta="Reprogramar" icono={<CalendarClock aria-hidden />} valor={`${turno.reprogramaciones} de ${max} gratuitas`} />
             </dl>
           </Tarjeta>
           {vigente && (
@@ -98,7 +98,7 @@ export function DetalleTurno() {
               </Boton>
             </div>
           )}
-          <Aviso titulo="Qué llevar">
+          <Aviso tono="neutro" titulo="Qué llevar">
             Tu cédula y el vehículo. No necesitas imprimir el pago: el sistema ya lo verificó.
           </Aviso>
         </div>

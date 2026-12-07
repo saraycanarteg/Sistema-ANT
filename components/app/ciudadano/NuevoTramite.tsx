@@ -53,11 +53,11 @@ export function NuevoTramite() {
         migas={[{ etiqueta: "Mis trámites", href: "/tramites" }, { etiqueta: "Nuevo trámite" }]}
       />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <Tarjeta acento="azul">
+        <Tarjeta>
           <form onSubmit={enviar} noValidate className="flex max-w-lg flex-col gap-5">
             <fieldset className="flex flex-col gap-2">
-              <legend className="mb-1 font-medium">Identifica tu vehículo</legend>
-              <div role="radiogroup" className="inline-flex w-fit rounded-lg border border-borde bg-superficie p-1">
+              <legend className="mb-1.5 text-[13px] font-semibold">Identifica tu vehículo</legend>
+              <div role="radiogroup" className="inline-flex w-fit gap-0.5 rounded-md bg-realce p-0.5">
                 {(["placa", "vin"] as const).map((o) => (
                   <button
                     key={o}
@@ -69,7 +69,7 @@ export function NuevoTramite() {
                       setValor("");
                       setErrorCampo(undefined);
                     }}
-                    className="min-h-9 rounded-md px-4 text-sm font-medium text-texto-suave aria-checked:bg-white aria-checked:text-azul-oscuro aria-checked:shadow-sm"
+                    className="min-h-9 rounded px-3.5 text-sm font-semibold text-texto-suave hover:text-texto aria-checked:bg-white aria-checked:text-azul aria-checked:shadow-xs"
                   >
                     {o === "placa" ? "Placa" : "VIN (vehículo nuevo)"}
                   </button>
@@ -100,7 +100,7 @@ export function NuevoTramite() {
             </Boton>
           </form>
         </Tarjeta>
-        <Aviso titulo="Solo el titular o su representante">
+        <Aviso tono="neutro" titulo="Solo el titular o su representante">
           Validamos en el registro que seas el propietario, el representante autorizado de la empresa
           propietaria o que el vehículo esté en convenio con otro municipio.
         </Aviso>

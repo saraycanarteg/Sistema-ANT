@@ -1,6 +1,7 @@
+import { Check } from "lucide-react";
 import { ESTADO_INFO, ESTADOS_DETENIDOS, PASOS, pasoActual, type EstadoTramite } from "./estados";
 
-/** Línea de progreso del trámite (ProgresoSolicitud del hackathon): siempre se sabe en qué paso está. */
+/** Línea de progreso del trámite: siempre se sabe en qué paso está y cuál sigue. */
 export function ProgresoTramite({ estado, exento = false }: { estado: EstadoTramite; exento?: boolean }) {
   const actual = pasoActual(estado);
   const detenida = ESTADOS_DETENIDOS.includes(estado);
@@ -8,38 +9,43 @@ export function ProgresoTramite({ estado, exento = false }: { estado: EstadoTram
 
   return (
     <div>
-      <ol className="flex flex-wrap gap-y-3" aria-label="Progreso del trámite">
+      <ol className="grid gap-x-2 gap-y-2.5 sm:grid-cols-5" aria-label="Progreso del trámite">
         {pasos.map((paso, i) => {
           const hecho = i < actual;
           const esActual = i === actual;
           return (
-            <li key={paso} className="flex min-w-28 flex-1 items-center gap-2" aria-current={esActual ? "step" : undefined}>
-              <span
-                aria-hidden
-                className={`flex size-8 shrink-0 items-center justify-center rounded-full border-2 text-sm font-semibold ${
-                  hecho
-                    ? "border-verde bg-verde text-white"
-                    : esActual
-                      ? detenida
-                        ? "border-rojo bg-rojo-claro text-rojo"
-                        : "border-azul bg-azul text-white"
-                      : "border-borde bg-white text-texto-suave"
-                }`}
-              >
-                {hecho ? "✓" : i + 1}
-              </span>
-              <span className={`text-sm ${esActual ? "font-semibold text-texto" : "text-texto-suave"}`}>
+            <li key={paso} className="flex items-center gap-2.5 sm:flex-col sm:items-stretch sm:gap-2" aria-current={esActual ? "step" : undefined}>
+              <div className="flex items-center gap-2">
+                <span
+                  aria-hidden
+                  className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                    hecho
+                      ? "bg-azul text-white"
+                      : esActual
+                        ? detenida
+                          ? "bg-rojo-claro text-rojo ring-2 ring-rojo"
+                          : "bg-white text-azul ring-2 ring-azul"
+                        : "bg-realce text-texto-suave"
+                  }`}
+                >
+                  {hecho ? <Check className="size-3.5" strokeWidth={3} /> : i + 1}
+                </span>
+                {i < pasos.length - 1 && (
+                  <span aria-hidden className={`hidden h-px flex-1 sm:block ${hecho ? "bg-azul" : "bg-borde"}`} />
+                )}
+              </div>
+              <span className={`text-[13px] ${esActual ? "font-semibold text-texto" : hecho ? "text-texto" : "text-texto-suave"}`}>
                 {paso}
                 <span className="sr-only">{hecho ? " (completado)" : esActual ? " (paso actual)" : " (pendiente)"}</span>
               </span>
-              {i < pasos.length - 1 && <span aria-hidden className="mx-1 hidden h-0.5 flex-1 bg-borde md:block" />}
             </li>
           );
         })}
       </ol>
       {detenida && (
-        <p className="mt-3 text-sm font-medium text-rojo">
-          Estado actual: {ESTADO_INFO[estado].etiqueta}. {ESTADO_INFO[estado].ayuda}
+        <p className="mt-4 text-sm font-medium text-rojo">
+          <span aria-hidden>✕ </span>
+          {ESTADO_INFO[estado].etiqueta}. {ESTADO_INFO[estado].ayuda}
         </p>
       )}
     </div>

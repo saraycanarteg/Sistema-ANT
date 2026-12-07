@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useParams } from "next/navigation";
-import { ArrowRight, Printer, ShieldCheck } from "lucide-react";
+import { ArrowRight, CreditCard, Printer, ReceiptText, ShieldCheck } from "lucide-react";
 import { Aviso } from "@/components/app/Aviso";
 import { Boton, BotonEnlace } from "@/components/app/Boton";
 import { CONCEPTO, usd } from "@/components/app/estados";
@@ -51,13 +51,13 @@ export function Pago() {
       {!o && !orden.error && <Cargando texto="Preparando tu orden…" />}
       {o && (
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-          <Tarjeta titulo={`Orden ${o.id}`} acento={recibo || yaPagada ? "verde" : "azul"}>
+          <Tarjeta titulo={`Orden ${o.id}`} icono={<ReceiptText aria-hidden className="text-azul" />}>
             <table className="w-full text-sm">
               <thead>
                 <tr className="table-head text-left">
-                  <th className="rounded-l-md px-3 py-2">Concepto</th>
-                  <th className="px-3 py-2">Entidad</th>
-                  <th className="rounded-r-md px-3 py-2 text-right">Valor</th>
+                  <th className="px-3 py-2.5 font-medium">Concepto</th>
+                  <th className="px-3 py-2.5 font-medium">Entidad</th>
+                  <th className="px-3 py-2.5 text-right font-medium">Valor</th>
                 </tr>
               </thead>
               <tbody>
@@ -68,16 +68,16 @@ export function Pago() {
                       <p className="text-xs text-texto-suave">{i.detalle}</p>
                     </td>
                     <td className="px-3 py-2.5 text-texto-suave">{i.entidad}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{usd(i.valorUsd)}</td>
+                    <td className="px-3 py-2.5 text-right font-mono text-[13px] tabular-nums">{usd(i.valorUsd)}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr>
-                  <td colSpan={2} className="px-3 pt-4 font-semibold">
+                  <td colSpan={2} className="border-t border-borde px-3 pt-4 font-semibold">
                     Total
                   </td>
-                  <td className="px-3 pt-4 text-right font-heading text-xl tabular-nums">{usd(o.totalUsd)}</td>
+                  <td className="border-t border-borde px-3 pt-4 text-right font-heading text-2xl tabular-nums">{usd(o.totalUsd)}</td>
                 </tr>
               </tfoot>
             </table>
@@ -86,8 +86,8 @@ export function Pago() {
 
           <div className="flex flex-col gap-5">
             {recibo || yaPagada ? (
-              <Tarjeta titulo="Pago verificado" acento="verde" icono={<ShieldCheck aria-hidden className="size-5 text-verde" />}>
-                <dl className="grid gap-2">
+              <Tarjeta titulo="Pago verificado" icono={<ShieldCheck aria-hidden className="text-verde" />}>
+                <dl>
                   {recibo && <Dato etiqueta="Recibo" valor={recibo.id} mono />}
                   <Dato etiqueta="Total pagado" valor={usd(o.totalUsd)} />
                   {recibo && <Dato etiqueta="Fecha" valor={formatoFecha(recibo.pagadoEn, true)} />}
@@ -104,7 +104,7 @@ export function Pago() {
                 </div>
               </Tarjeta>
             ) : (
-              <Tarjeta titulo="Pagar" acento="azul">
+              <Tarjeta titulo="Pagar" icono={<CreditCard aria-hidden className="text-azul" />}>
                 <p className="text-texto-suave">
                   Pasarela simulada para la demo. En producción se paga con tarjeta, transferencia o en ventanilla
                   bancaria con el número de orden.
@@ -119,7 +119,7 @@ export function Pago() {
                 </Boton>
               </Tarjeta>
             )}
-            <Aviso titulo="Sin intermediarios">
+            <Aviso tono="neutro" titulo="Sin intermediarios">
               La ANT nunca cobra por el turno ni lo vende. Si alguien te ofrece uno a cambio de dinero, repórtalo.
             </Aviso>
           </div>

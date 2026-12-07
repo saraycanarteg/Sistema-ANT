@@ -28,23 +28,23 @@ export function TableroPublico({ titulo = "Disponibilidad de hoy" }: { titulo?: 
   const caido = datos.integracion.legado === "caido";
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <EncabezadoPagina
         titulo={titulo}
         descripcion={`Cupos por sede y servicio. Actualizado el ${formatoFecha(datos.actualizadoEn, true)}; se refresca cada 30 segundos.`}
       />
       <StatCards
         stats={[
-          { key: "sedes", label: "Sedes", value: new Set(datos.filas.map((f) => f.sedeId)).size, hint: "Atendiendo hoy", icon: Building2, tone: "bg-azul-claro text-azul-oscuro" },
-          { key: "libres", label: "Cupos libres", value: libres, hint: `De ${capacidad} cupos del día`, icon: CalendarCheck2, tone: "bg-verde-claro text-verde" },
-          { key: "espera", label: "Espera promedio", value: `${espera} min`, hint: "Desde la llegada con turno", icon: Timer, tone: "bg-amarillo-claro text-ambar-texto" },
+          { key: "sedes", label: "Sedes", value: new Set(datos.filas.map((f) => f.sedeId)).size, hint: "Atendiendo hoy", icon: Building2, tone: "text-azul" },
+          { key: "libres", label: "Cupos libres", value: libres, hint: `De ${capacidad} cupos del día`, icon: CalendarCheck2, tone: "text-azul" },
+          { key: "espera", label: "Espera promedio", value: `${espera} min`, hint: "Desde la llegada con turno", icon: Timer, tone: "text-cafe" },
           {
             key: "registro",
             label: "Registro nacional",
             value: caido ? "Contingencia" : "En línea",
             hint: caido ? `${datos.integracion.pendientes} cierres en cola` : "Cierres al instante",
             icon: Network,
-            tone: caido ? "bg-rojo-claro text-rojo" : "bg-verde-claro text-verde",
+            tone: caido ? "text-rojo" : "text-verde",
           },
         ]}
       />
@@ -52,18 +52,18 @@ export function TableroPublico({ titulo = "Disponibilidad de hoy" }: { titulo?: 
         <table className="w-full min-w-[640px] text-sm">
           <thead>
             <tr className="table-head text-left">
-              <th className="px-4 py-2.5">Sede</th>
-              <th className="px-4 py-2.5">Servicio</th>
-              <th className="px-4 py-2.5 text-right">Cupos libres</th>
-              <th className="px-4 py-2.5">Próximo horario</th>
-              <th className="px-4 py-2.5 text-right">Espera</th>
+              <th className="px-4 py-3 font-medium">Sede</th>
+              <th className="px-4 py-3 font-medium">Servicio</th>
+              <th className="px-4 py-3 text-right font-medium">Cupos libres</th>
+              <th className="px-4 py-3 font-medium">Próximo horario</th>
+              <th className="px-4 py-3 text-right font-medium">Espera</th>
             </tr>
           </thead>
           <tbody>
             {datos.filas.map((f) => {
               const pct = f.capacidadHoy ? f.libresHoy / f.capacidadHoy : 0;
               return (
-                <tr key={`${f.sedeId}-${f.servicio}`} className="border-t border-borde">
+                <tr key={`${f.sedeId}-${f.servicio}`} className="border-t border-borde hover:bg-superficie">
                   <td className="px-4 py-3 font-medium">{f.sede}</td>
                   <td className="px-4 py-3">{f.servicio === "rtv" ? "Revisión técnica" : "Ventanilla"}</td>
                   <td className="px-4 py-3 text-right">
@@ -71,7 +71,7 @@ export function TableroPublico({ titulo = "Disponibilidad de hoy" }: { titulo?: 
                       {f.libresHoy} / {f.capacidadHoy}
                     </Insignia>
                   </td>
-                  <td className="px-4 py-3 font-mono">{f.proximoLibre ?? "Sin cupos hoy"}</td>
+                  <td className="px-4 py-3 font-mono text-[13px]">{f.proximoLibre ?? "Sin cupos hoy"}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{f.esperaMin} min</td>
                 </tr>
               );

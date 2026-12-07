@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import { CLAVE_PERSONAL_DEMO, CIUDADANOS, OTP_DEMO, PERSONAL, VEHICULOS } from "@/lib/contracts/seed";
 
 export interface CuentaDemo {
@@ -18,7 +19,7 @@ const CUENTAS: Record<"ciudadano" | "personal", CuentaDemo[]> = {
   personal: PERSONAL.map((p) => ({ identificador: p.usuario ?? "", descripcion: p.nombre, detalle: p.usuario ?? "" })),
 };
 
-/** Atajo de la demo (CuentasDemo del hackathon): cada botón rellena el formulario. Datos ficticios. */
+/** Atajo de la demo: cada fila rellena el formulario. Datos ficticios. */
 export function CuentasDemo({
   variante,
   alElegir,
@@ -29,25 +30,28 @@ export function CuentasDemo({
   elegida: CuentaDemo | null;
 }) {
   return (
-    <details className="rounded-xl border border-dashed border-borde bg-superficie px-4">
-      <summary className="cursor-pointer py-2.5 font-medium text-azul">Cuentas de demostración</summary>
-      <div className="flex flex-col gap-3 pb-4">
-        <p className="text-sm text-texto-suave">
-          Datos ficticios. Código de verificación: <code className="font-mono text-texto">{OTP_DEMO}</code>
+    <details className="group rounded-lg border border-borde">
+      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-texto-suave hover:bg-superficie hover:text-texto [&::-webkit-details-marker]:hidden">
+        <ChevronRight aria-hidden className="size-4 transition-transform group-open:rotate-90" />
+        Cuentas de demostración
+      </summary>
+      <div className="flex flex-col gap-3 border-t border-borde px-3 pt-3 pb-3">
+        <p className="text-[13px] text-texto-suave">
+          Datos ficticios. Código: <code className="rounded bg-realce px-1 font-mono text-texto">{OTP_DEMO}</code>
           {variante === "personal" && (
             <>
-              {" "}· Contraseña: <code className="font-mono text-texto">{CLAVE_PERSONAL_DEMO}</code>
+              {" "}· Contraseña: <code className="rounded bg-realce px-1 font-mono text-texto">{CLAVE_PERSONAL_DEMO}</code>
             </>
           )}
         </p>
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col">
           {CUENTAS[variante].map((c) => (
             <li key={c.identificador}>
               <button
                 type="button"
                 onClick={() => alElegir(c)}
                 aria-pressed={elegida?.identificador === c.identificador}
-                className="flex min-h-11 w-full flex-col items-start rounded-lg border border-borde bg-white px-3 py-2 text-left hover:border-azul hover:bg-azul-claro aria-pressed:border-azul aria-pressed:bg-azul-claro"
+                className="flex min-h-11 w-full flex-col items-start rounded-md px-2.5 py-1.5 text-left hover:bg-realce aria-pressed:bg-azul-claro"
               >
                 <span className="font-medium">{c.descripcion}</span>
                 <span className="font-mono text-xs break-all text-texto-suave">{c.detalle}</span>

@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Send } from "lucide-react";
+import { Send, ShieldCheck } from "lucide-react";
 import { Aviso } from "@/components/app/Aviso";
 import { Boton } from "@/components/app/Boton";
 import { AreaTexto, Campo, Selector } from "@/components/app/Campo";
-import { AvisoError, EncabezadoPagina, formatoFecha, Tarjeta } from "@/components/app/Pagina";
+import { AvisoError, Dato, EncabezadoPagina, formatoFecha, Tarjeta } from "@/components/app/Pagina";
 import { aErrorApi, api, type ErrorApi } from "@/lib/api";
 import { SolicitudDerechos, TIPOS_DERECHO, type SolicitudRegistrada } from "@/lib/contracts";
 
@@ -59,17 +59,14 @@ export function Privacidad() {
         descripcion="Cómo usamos tus datos personales (Ley Orgánica de Protección de Datos Personales) y cómo pedir acceso, corrección o eliminación."
       />
       <div className="grid gap-5 lg:grid-cols-2">
-        <Tarjeta titulo="Tratamiento de tus datos" acento="azul">
-          <dl className="flex flex-col gap-3">
+        <Tarjeta titulo="Tratamiento de tus datos" icono={<ShieldCheck aria-hidden className="text-azul" />}>
+          <dl className="divide-y divide-borde">
             {TRATAMIENTO.map(([t, d]) => (
-              <div key={t}>
-                <dt className="font-mono text-[11px] tracking-wide text-texto-suave uppercase">{t}</dt>
-                <dd>{d}</dd>
-              </div>
+              <Dato key={t} etiqueta={t} valor={d} />
             ))}
           </dl>
         </Tarjeta>
-        <Tarjeta titulo="Ejercer un derecho" acento="verde">
+        <Tarjeta titulo="Ejercer un derecho" icono={<Send aria-hidden className="text-azul" />}>
           {registrada ? (
             <Aviso tono="exito" titulo={`Solicitud ${registrada.id} registrada`}>
               Te responderemos al correo indicado hasta el {formatoFecha(registrada.venceEn)}.

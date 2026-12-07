@@ -48,7 +48,7 @@ export function ReservaTurno() {
           El turno se reserva solo con el pago verificado: así nadie acapara cupos.
         </Aviso>
       ) : (
-        <Tarjeta acento="azul">
+        <Tarjeta>
           <SelectorHorario
             sedes={sedes}
             servicio={servicio}

@@ -40,12 +40,19 @@ Investigación, SRS y casos de abuso (MA-01…MA-09): repo `ant-sistema`.
 
 ## Diseño de pantallas
 
-Mismo sistema visual que el prototipo del hackathon IESS y Control 360: shadcn `radix-nova`, IBM Plex
-y la paleta única de `app/globals.css` (`azul`, `verde`, `amarillo`, `rojo` con sus variantes `-claro`
-y `-oscuro`; `texto`, `texto-suave`, `superficie`, `borde`; utilidades `panel`, `table-head`, `font-heading`).
+Estilo sobrio tipo Notion: predominan el blanco y el azul de la marca; arena, amarillo, café y rojo
+de la paleta del proyecto son acentos. Tipografía: Instrument Sans (texto), Wix Madefor Display
+(títulos, `font-heading`) y Spline Sans Mono (placas, códigos, valores). Todo sale de
+`app/globals.css` (`azul`, `azul-claro`, `superficie`, `realce`, `arena`, `borde`, `texto`,
+`texto-suave`, `amarillo`, `cafe`, `rojo`; utilidades `panel`, `table-head`, `rotulo`).
 No inventes colores ni componentes: usa los de `components/app/`.
 
-- Página: `EncabezadoPagina` (título, migas, insignia y acción), `Tarjeta`, `Dato`, `Cargando`,
+**Prohibido:** degradados, manchas difuminadas, tarjetas con un solo borde de color (arriba o a la
+izquierda), sombras decorativas y mayúsculas monoespaciadas por todos lados. Superficies planas con
+borde fino de 1 px; listas y tablas con divisores, como una base de datos de Notion.
+
+- Página: `EncabezadoPagina` (título, migas, insignia y acción), `Tarjeta`, `Dato` (propiedad
+  etiqueta/valor), `Cargando`,
   `AvisoError` (título por código de error), `Vacio`, `formatoFecha` (`components/app/Pagina.tsx`).
 - `Boton` / `BotonEnlace`, `Insignia` / `EstadoInsignia`, `Aviso`, `Campo` / `Selector` / `AreaTexto` /
   `Casilla`, `Dialogo`, `StatCards`, `useNotificar()` (avisos tras cada acción).
