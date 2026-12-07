@@ -35,21 +35,16 @@ export type SolicitarOtpInput = z.infer<typeof SolicitarOtpSchema>;
 
 const CodigoOtp = z.string().regex(/^\d{6}$/, "El código OTP debe tener 6 dígitos");
 
-export const VerificarOtpSchema = z.union([
-  z.object({
-    desafioId: z.string().min(1),
-    codigo: CodigoOtp,
-  }),
-  z.object({
-    cedula: Cedula,
-    codigo: CodigoOtp,
-  }),
-  z.object({
-    usuario: z.string().trim().min(1),
-    codigo: CodigoOtp,
-  }),
-]);
+export const VerificarOtpSchema = z.object({
+  identificador: z.string().trim().min(1, "Identificador requerido"),
+  codigo: CodigoOtp,
+});
 export type VerificarOtpInput = z.infer<typeof VerificarOtpSchema>;
+
+function enmascararDestino(input: SolicitarOtpInput): string {
+  if ("usuario" in input) return `${input.usuario} · MFA`;
+  return `${input.cedula.slice(0, 2)}•••••${input.cedula.slice(-3)}`;
+}
 
 export function tieneRolPersonal(roles: readonly string[]): boolean {
   return roles.some((r) => ROLES_PERSONAL.has(r as Rol));
@@ -64,7 +59,7 @@ export function esPeticionHttps(req: Request): boolean {
 export async function solicitarOtp(
   input: SolicitarOtpInput,
   meta: { ip: string },
-): Promise<{ ok: true; desafioId: string; expiraEn: string; canal: "demo" | "mfa_demo" }> {
+): Promise<{ destino: string; expiraEn: string }> {
   const esPersonal = "usuario" in input;
   const userRow = esPersonal
     ? (await db.select().from(usuarios).where(eq(usuarios.usuario, input.usuario)).limit(1))[0]
@@ -128,27 +123,17 @@ export async function solicitarOtp(
   });
 
   return {
-    ok: true,
-    desafioId,
+    destino: enmascararDestino(input),
     expiraEn: expiraEn.toISOString(),
-    canal: esPersonal ? "mfa_demo" : "demo",
   };
 }
 
 async function resolverDesafioOtp(input: VerificarOtpInput) {
-  if ("desafioId" in input) {
-    const rows = await db
-      .select({ otp: otps, usuario: usuarios })
-      .from(otps)
-      .innerJoin(usuarios, eq(otps.usuarioId, usuarios.id))
-      .where(and(eq(otps.id, input.desafioId), isNull(otps.consumidoEn)))
-      .limit(1);
-    return rows[0] ?? null;
-  }
-
-  const flujoEsperado = "usuario" in input ? "personal" : "ciudadano";
-  const userFilter =
-    "usuario" in input ? eq(usuarios.usuario, input.usuario) : eq(usuarios.cedula, input.cedula);
+  const esCedula = Cedula.safeParse(input.identificador).success;
+  const flujoEsperado = esCedula ? "ciudadano" : "personal";
+  const userFilter = esCedula
+    ? eq(usuarios.cedula, input.identificador)
+    : eq(usuarios.usuario, input.identificador);
 
   const rows = await db
     .select({ otp: otps, usuario: usuarios })

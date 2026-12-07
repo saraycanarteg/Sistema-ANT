@@ -22,11 +22,13 @@ async function loginCiudadano(cedula: string): Promise<string> {
     body: JSON.stringify({ cedula }),
   });
   assert.equal(r1.status, 200, `OTP ciudadano falló (${r1.status})`);
+  const otpBody = (await r1.json()) as { destino?: string; expiraEn?: string };
+  assert.ok(otpBody.destino && otpBody.expiraEn, "OTP ciudadano debe devolver { destino, expiraEn }");
 
   const r2 = await fetch(`${BASE_URL}/api/auth/verify`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ cedula, codigo: OTP_DEMO }),
+    body: JSON.stringify({ identificador: cedula, codigo: OTP_DEMO }),
   });
   assert.equal(r2.status, 200, `Verify ciudadano falló (${r2.status})`);
   return extraerCookie(r2);
@@ -39,11 +41,13 @@ async function loginPersonal(usuario: string): Promise<string> {
     body: JSON.stringify({ usuario, clave: CLAVE_PERSONAL_DEMO }),
   });
   assert.equal(r1.status, 200, `OTP personal (${usuario}) falló (${r1.status})`);
+  const otpBody = (await r1.json()) as { destino?: string; expiraEn?: string };
+  assert.ok(otpBody.destino && otpBody.expiraEn, "OTP personal debe devolver { destino, expiraEn }");
 
   const r2 = await fetch(`${BASE_URL}/api/auth/verify`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ usuario, codigo: OTP_DEMO }),
+    body: JSON.stringify({ identificador: usuario, codigo: OTP_DEMO }),
   });
   assert.equal(r2.status, 200, `Verify personal (${usuario}) falló (${r2.status})`);
   return extraerCookie(r2);
@@ -131,8 +135,11 @@ async function main() {
     ["GET", "/api/integracion/outbox"],
     ["GET", "/api/pagos/dia"],
     ["POST", "/api/pagos/fuentes"],
+    ["GET", "/api/turnos/del-dia"],
+    ["POST", "/api/turnos/capacidad"],
     ["GET", "/api/auditoria/eventos"],
     ["GET", "/api/auditoria/verificar"],
+    ["GET", "/api/auditoria/exportar"],
     ["GET", "/api/auditoria/alertas"],
     ["GET", "/api/auditoria/conciliacion"],
     ["POST", "/api/auditoria/demo/alterar"],

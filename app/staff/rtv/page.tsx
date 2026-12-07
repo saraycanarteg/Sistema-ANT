@@ -38,9 +38,30 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { api, ErrorApi } from "@/lib/api/cliente";
-import { type ResultadoRTV, SEDES } from "@/lib/contracts";
+import { type CuerpoError, type ResultadoRTV, SEDES } from "@/lib/contracts";
 import type { AtencionRtvDto } from "@/lib/rtv/types";
+
+class ErrorSolicitud extends Error {
+  constructor(
+    public readonly codigo: string,
+    mensaje: string,
+  ) {
+    super(mensaje);
+  }
+}
+
+async function pedirJson<T>(ruta: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(ruta, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...init?.headers },
+  });
+  const cuerpo = await res.json().catch(() => null);
+  if (!res.ok) {
+    const err = (cuerpo as CuerpoError | null)?.error;
+    throw new ErrorSolicitud(err?.codigo ?? "ERROR_INTERNO", err?.mensaje ?? "Error inesperado");
+  }
+  return cuerpo as T;
+}
 
 interface DiaResponse {
   fecha: string;
@@ -60,7 +81,7 @@ const ETIQUETA_ESTADO: Record<
 const NOMBRE_SEDE = new Map(SEDES.map((s) => [s.id, s.nombre]));
 
 function extraerError(err: unknown): { codigo?: string; mensaje: string } {
-  if (err instanceof ErrorApi) {
+  if (err instanceof ErrorSolicitud) {
     return { codigo: err.codigo, mensaje: err.message };
   }
   return { mensaje: "No se pudo completar la operación" };
@@ -84,7 +105,7 @@ export default function StaffRtvPage() {
     setCargando(true);
     setError(null);
     try {
-      const data = await api<DiaResponse>("/api/rtv/dia");
+      const data = await pedirJson<DiaResponse>("/api/rtv/dia");
       setFecha(data.fecha);
       setItems(data.items);
     } catch (err) {
@@ -96,7 +117,7 @@ export default function StaffRtvPage() {
 
   useEffect(() => {
     let cancelado = false;
-    api<DiaResponse>("/api/rtv/dia")
+    pedirJson<DiaResponse>("/api/rtv/dia")
       .then((data) => {
         if (cancelado) return;
         setFecha(data.fecha);
@@ -120,7 +141,7 @@ export default function StaffRtvPage() {
     setExito(null);
     setEnviandoCheckin(true);
     try {
-      const creada = await api<AtencionRtvDto>("/api/rtv/checkin", {
+      const creada = await pedirJson<AtencionRtvDto>("/api/rtv/checkin", {
         method: "POST",
         body: JSON.stringify({
           token: token.trim(),
@@ -144,7 +165,7 @@ export default function StaffRtvPage() {
     setExito(null);
     setAccionTurnoId(turnoId);
     try {
-      const res = await api<ResultadoRTV>(`/api/rtv/${encodeURIComponent(turnoId)}/resultado`, {
+      const res = await pedirJson<ResultadoRTV>(`/api/rtv/${encodeURIComponent(turnoId)}/resultado`, {
         method: "POST",
       });
       setUltimoResultado(res);
@@ -162,7 +183,7 @@ export default function StaffRtvPage() {
     setExito(null);
     setAccionTurnoId(turnoId);
     try {
-      await api<AtencionRtvDto>(`/api/rtv/${encodeURIComponent(turnoId)}/re-revision`, {
+      await pedirJson<AtencionRtvDto>(`/api/rtv/${encodeURIComponent(turnoId)}/re-revision`, {
         method: "POST",
       });
       setExito(`Re-revisión gratuita iniciada para el turno ${turnoId}.`);

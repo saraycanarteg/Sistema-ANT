@@ -38,8 +38,35 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { api, ErrorApi } from "@/lib/api/cliente";
-import { type Excepcion, type Sesion, TIPOS_EXCEPCION, type TipoExcepcion } from "@/lib/contracts";
+import {
+  type CuerpoError,
+  type Excepcion,
+  type Sesion,
+  TIPOS_EXCEPCION,
+  type TipoExcepcion,
+} from "@/lib/contracts";
+
+class ErrorSolicitud extends Error {
+  constructor(
+    public readonly codigo: string,
+    mensaje: string,
+  ) {
+    super(mensaje);
+  }
+}
+
+async function pedirJson<T>(ruta: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(ruta, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...init?.headers },
+  });
+  const cuerpo = await res.json().catch(() => null);
+  if (!res.ok) {
+    const err = (cuerpo as CuerpoError | null)?.error;
+    throw new ErrorSolicitud(err?.codigo ?? "ERROR_INTERNO", err?.mensaje ?? "Error inesperado");
+  }
+  return cuerpo as T;
+}
 
 interface ListaExcepcionesResponse {
   items: Excepcion[];
@@ -62,7 +89,7 @@ const ETIQUETA_ESTADO: Record<
 };
 
 function extraerError(err: unknown): { codigo?: string; mensaje: string } {
-  if (err instanceof ErrorApi) {
+  if (err instanceof ErrorSolicitud) {
     return { codigo: err.codigo, mensaje: err.message };
   }
   return { mensaje: "No se pudo completar la operación" };
@@ -85,7 +112,7 @@ export default function StaffExcepcionesPage() {
     setCargando(true);
     setError(null);
     try {
-      const data = await api<ListaExcepcionesResponse>("/api/excepciones");
+      const data = await pedirJson<ListaExcepcionesResponse>("/api/excepciones");
       setItems(data.items);
     } catch (err) {
       setError(extraerError(err));
@@ -97,8 +124,8 @@ export default function StaffExcepcionesPage() {
   useEffect(() => {
     let cancelado = false;
     Promise.all([
-      api<Sesion>("/api/auth/me"),
-      api<ListaExcepcionesResponse>("/api/excepciones"),
+      pedirJson<Sesion>("/api/auth/me"),
+      pedirJson<ListaExcepcionesResponse>("/api/excepciones"),
     ])
       .then(([me, lista]) => {
         if (cancelado) return;
@@ -127,7 +154,7 @@ export default function StaffExcepcionesPage() {
     setExito(null);
     setEnviando(true);
     try {
-      const creada = await api<Excepcion>("/api/excepciones", {
+      const creada = await pedirJson<Excepcion>("/api/excepciones", {
         method: "POST",
         body: JSON.stringify({
           tipo,
@@ -153,7 +180,7 @@ export default function StaffExcepcionesPage() {
     setExito(null);
     setProcesandoId(id);
     try {
-      const actualizada = await api<Excepcion>(`/api/excepciones/${encodeURIComponent(id)}/aprobar`, {
+      const actualizada = await pedirJson<Excepcion>(`/api/excepciones/${encodeURIComponent(id)}/aprobar`, {
         method: "POST",
         body: JSON.stringify({ decision }),
       });
