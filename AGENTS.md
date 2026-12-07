@@ -38,6 +38,36 @@ Investigación, SRS y casos de abuso (MA-01…MA-09): repo `ant-sistema`.
 10. **Antes de un PR:** `git merge origin/main` y `pnpm check` en verde. Commits con prefijo del módulo:
     `turnos: reserva atómica de cupos`.
 
+## Diseño de pantallas
+
+Limpio y usable (inspirado en Notion): predominan el **blanco** y el **celeste** de la paleta
+(`#2078C2`); amarillo, rojo y café dan contraste en íconos, etiquetas y detalles (`TONO_ICONO` en
+`components/app/StatCards.tsx`). Tipografía: Instrument Sans (texto), Wix Madefor Display (títulos,
+`font-heading`) y Spline Sans Mono (placas, códigos, valores). Todo sale de `app/globals.css`
+(`celeste`, `celeste-claro`, `celeste-oscuro`, `amarillo`, `cafe`, `rojo`, `superficie`, `realce`,
+`borde`, `texto`, `texto-suave`; utilidades `panel`, `table-head`, `rotulo`, `animate-flotar`).
+No inventes colores ni componentes: usa los de `components/app/`.
+
+- **Fondos:** solo los de `components/app/Fondo.tsx` (ondas y halos muy leves, como el login de
+  Control 360). Ya están en el menú lateral, el acceso y el inicio.
+- **Animaciones leves:** entradas con `animate-in fade-in slide-in-from-bottom-2` (escalonadas con
+  `animationDelay`), hover suave y nada que se mueva sin parar salvo los halos del fondo.
+- **Prohibido:** tarjetas con un solo borde de color (arriba o a la izquierda), degradados fuertes y
+  sombras pesadas. Superficies blancas con borde fino; listas y tablas con divisores.
+- **Espacio horizontal:** contenido hasta `max-w-7xl`; usa dos columnas (principal + lateral de
+  ~340 px) en vez de una columna angosta.
+- Con sesión iniciada el menú lateral siempre está visible, también en `/tablero` y `/privacidad`.
+
+- Página: `EncabezadoPagina` (título, migas, insignia y acción), `Tarjeta`, `Dato` (propiedad
+  etiqueta/valor), `Cargando`,
+  `AvisoError` (título por código de error), `Vacio`, `formatoFecha` (`components/app/Pagina.tsx`).
+- `Boton` / `BotonEnlace`, `Insignia` / `EstadoInsignia`, `Aviso`, `Campo` / `Selector` / `AreaTexto` /
+  `Casilla`, `Dialogo`, `StatCards`, `useNotificar()` (avisos tras cada acción).
+- Datos en el cliente: `useCarga(() => api.x(), clave)` de `lib/api/useCarga.ts`; sesión con `useSesion()`.
+- El estado nunca se indica solo con color (ícono o texto). Desde 360 px de ancho sin desplazamiento horizontal.
+- Un panel de personal es `app/staff/<módulo>/page.tsx` con un componente `"use client"`; el menú lateral
+  ya tiene su entrada (`components/app/navegacion.ts`).
+
 ## Dueños
 
 | Persona | Carpetas y archivos |
