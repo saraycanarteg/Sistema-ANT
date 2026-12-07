@@ -38,35 +38,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  type CuerpoError,
-  type Excepcion,
-  type Sesion,
-  TIPOS_EXCEPCION,
-  type TipoExcepcion,
-} from "@/lib/contracts";
-
-class ErrorSolicitud extends Error {
-  constructor(
-    public readonly codigo: string,
-    mensaje: string,
-  ) {
-    super(mensaje);
-  }
-}
-
-async function pedirJson<T>(ruta: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(ruta, {
-    ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
-  });
-  const cuerpo = await res.json().catch(() => null);
-  if (!res.ok) {
-    const err = (cuerpo as CuerpoError | null)?.error;
-    throw new ErrorSolicitud(err?.codigo ?? "ERROR_INTERNO", err?.mensaje ?? "Error inesperado");
-  }
-  return cuerpo as T;
-}
+import { ErrorApi, pedir } from "@/lib/api/cliente";
+import { type Excepcion, type Sesion, TIPOS_EXCEPCION, type TipoExcepcion } from "@/lib/contracts";
 
 interface ListaExcepcionesResponse {
   items: Excepcion[];
@@ -89,7 +62,7 @@ const ETIQUETA_ESTADO: Record<
 };
 
 function extraerError(err: unknown): { codigo?: string; mensaje: string } {
-  if (err instanceof ErrorSolicitud) {
+  if (err instanceof ErrorApi) {
     return { codigo: err.codigo, mensaje: err.message };
   }
   return { mensaje: "No se pudo completar la operación" };
@@ -112,7 +85,7 @@ export default function StaffExcepcionesPage() {
     setCargando(true);
     setError(null);
     try {
-      const data = await pedirJson<ListaExcepcionesResponse>("/api/excepciones");
+      const data = await pedir<ListaExcepcionesResponse>("GET", "/api/excepciones");
       setItems(data.items);
     } catch (err) {
       setError(extraerError(err));
@@ -124,8 +97,8 @@ export default function StaffExcepcionesPage() {
   useEffect(() => {
     let cancelado = false;
     Promise.all([
-      pedirJson<Sesion>("/api/auth/me"),
-      pedirJson<ListaExcepcionesResponse>("/api/excepciones"),
+      pedir<Sesion>("GET", "/api/auth/me"),
+      pedir<ListaExcepcionesResponse>("GET", "/api/excepciones"),
     ])
       .then(([me, lista]) => {
         if (cancelado) return;
@@ -154,13 +127,10 @@ export default function StaffExcepcionesPage() {
     setExito(null);
     setEnviando(true);
     try {
-      const creada = await pedirJson<Excepcion>("/api/excepciones", {
-        method: "POST",
-        body: JSON.stringify({
-          tipo,
-          tramiteId: tramiteId.trim() ? tramiteId.trim() : null,
-          motivo: motivo.trim(),
-        }),
+      const creada = await pedir<Excepcion>("POST", "/api/excepciones", {
+        tipo,
+        tramiteId: tramiteId.trim() ? tramiteId.trim() : null,
+        motivo: motivo.trim(),
       });
       setTramiteId("");
       setMotivo("");
@@ -180,10 +150,11 @@ export default function StaffExcepcionesPage() {
     setExito(null);
     setProcesandoId(id);
     try {
-      const actualizada = await pedirJson<Excepcion>(`/api/excepciones/${encodeURIComponent(id)}/aprobar`, {
-        method: "POST",
-        body: JSON.stringify({ decision }),
-      });
+      const actualizada = await pedir<Excepcion>(
+        "POST",
+        `/api/excepciones/${encodeURIComponent(id)}/aprobar`,
+        { decision },
+      );
       if (decision === "rechazar") {
         setExito(`Excepción ${id.slice(0, 8)} rechazada.`);
       } else if (actualizada.estado === "aprobada") {
@@ -257,7 +228,7 @@ export default function StaffExcepcionesPage() {
                 <Label htmlFor="exc-tipo">Tipo de excepción</Label>
                 <Select value={tipo} onValueChange={(v) => v && setTipo(v as TipoExcepcion)}>
                   <SelectTrigger id="exc-tipo" className="w-full">
-                    <SelectValue>{ETIQUETA_TIPO[tipo]}</SelectValue>
+                    <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {TIPOS_EXCEPCION.map((t) => (

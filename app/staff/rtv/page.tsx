@@ -38,30 +38,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { type CuerpoError, type ResultadoRTV, SEDES } from "@/lib/contracts";
+import { ErrorApi, pedir } from "@/lib/api/cliente";
+import { type ResultadoRTV, SEDES } from "@/lib/contracts";
 import type { AtencionRtvDto } from "@/lib/rtv/types";
-
-class ErrorSolicitud extends Error {
-  constructor(
-    public readonly codigo: string,
-    mensaje: string,
-  ) {
-    super(mensaje);
-  }
-}
-
-async function pedirJson<T>(ruta: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(ruta, {
-    ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
-  });
-  const cuerpo = await res.json().catch(() => null);
-  if (!res.ok) {
-    const err = (cuerpo as CuerpoError | null)?.error;
-    throw new ErrorSolicitud(err?.codigo ?? "ERROR_INTERNO", err?.mensaje ?? "Error inesperado");
-  }
-  return cuerpo as T;
-}
 
 interface DiaResponse {
   fecha: string;
@@ -81,7 +60,7 @@ const ETIQUETA_ESTADO: Record<
 const NOMBRE_SEDE = new Map(SEDES.map((s) => [s.id, s.nombre]));
 
 function extraerError(err: unknown): { codigo?: string; mensaje: string } {
-  if (err instanceof ErrorSolicitud) {
+  if (err instanceof ErrorApi) {
     return { codigo: err.codigo, mensaje: err.message };
   }
   return { mensaje: "No se pudo completar la operación" };
@@ -105,7 +84,7 @@ export default function StaffRtvPage() {
     setCargando(true);
     setError(null);
     try {
-      const data = await pedirJson<DiaResponse>("/api/rtv/dia");
+      const data = await pedir<DiaResponse>("GET", "/api/rtv/dia");
       setFecha(data.fecha);
       setItems(data.items);
     } catch (err) {
@@ -117,7 +96,7 @@ export default function StaffRtvPage() {
 
   useEffect(() => {
     let cancelado = false;
-    pedirJson<DiaResponse>("/api/rtv/dia")
+    pedir<DiaResponse>("GET", "/api/rtv/dia")
       .then((data) => {
         if (cancelado) return;
         setFecha(data.fecha);
@@ -141,13 +120,10 @@ export default function StaffRtvPage() {
     setExito(null);
     setEnviandoCheckin(true);
     try {
-      const creada = await pedirJson<AtencionRtvDto>("/api/rtv/checkin", {
-        method: "POST",
-        body: JSON.stringify({
-          token: token.trim(),
-          placa: placa.trim().toUpperCase(),
-          sedeId,
-        }),
+      const creada = await pedir<AtencionRtvDto>("POST", "/api/rtv/checkin", {
+        token: token.trim(),
+        placa: placa.trim().toUpperCase(),
+        sedeId,
       });
       setToken("");
       setPlaca("");
@@ -165,9 +141,10 @@ export default function StaffRtvPage() {
     setExito(null);
     setAccionTurnoId(turnoId);
     try {
-      const res = await pedirJson<ResultadoRTV>(`/api/rtv/${encodeURIComponent(turnoId)}/resultado`, {
-        method: "POST",
-      });
+      const res = await pedir<ResultadoRTV>(
+        "POST",
+        `/api/rtv/${encodeURIComponent(turnoId)}/resultado`,
+      );
       setUltimoResultado(res);
       setExito(`Resultado recibido del equipo: ${res.resultado.toUpperCase()}.`);
       await cargarDia();
@@ -183,9 +160,10 @@ export default function StaffRtvPage() {
     setExito(null);
     setAccionTurnoId(turnoId);
     try {
-      await pedirJson<AtencionRtvDto>(`/api/rtv/${encodeURIComponent(turnoId)}/re-revision`, {
-        method: "POST",
-      });
+      await pedir<AtencionRtvDto>(
+        "POST",
+        `/api/rtv/${encodeURIComponent(turnoId)}/re-revision`,
+      );
       setExito(`Re-revisión gratuita iniciada para el turno ${turnoId}.`);
       await cargarDia();
     } catch (err) {
@@ -265,7 +243,7 @@ export default function StaffRtvPage() {
               <Label htmlFor="rtv-sede">Sede</Label>
               <Select value={sedeId} onValueChange={(v) => v && setSedeId(v)}>
                 <SelectTrigger id="rtv-sede" className="w-full">
-                  <SelectValue>{NOMBRE_SEDE.get(sedeId) ?? sedeId}</SelectValue>
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {SEDES.map((sede) => (
