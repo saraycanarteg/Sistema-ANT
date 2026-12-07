@@ -30,6 +30,7 @@ import {
 } from "@/components/app/Pagina";
 import { ROL_ETIQUETA, useSesion } from "@/components/app/SesionProvider";
 import { StatCards, TONO_ICONO, type Stat } from "@/components/app/StatCards";
+import type { TonoEstado } from "@/components/app/estados";
 import { aErrorApi, type ErrorApi, pedir } from "@/lib/api/cliente";
 import { useCarga } from "@/lib/api/useCarga";
 import { type EstadoTramite, type ResultadoRTV, SEDES } from "@/lib/contracts";
@@ -48,6 +49,18 @@ const ESTADOS_RTV = new Set<EstadoTramite>([
   "rtv_condicionada",
   "rtv_rechazada",
 ]);
+
+const RESULTADO_TONO: Record<ResultadoRTV["resultado"], TonoEstado> = {
+  aprobada: "exito",
+  condicionada: "aviso",
+  rechazada: "error",
+};
+
+function iconoResultado(resultado: ResultadoRTV["resultado"]) {
+  if (resultado === "aprobada") return <CheckCircle2 className="text-verde" />;
+  if (resultado === "condicionada") return <AlertTriangle className="text-cafe" />;
+  return <XCircle className="text-rojo" />;
+}
 
 function esEstadoTramite(valor: string): valor is EstadoTramite {
   return ESTADOS_RTV.has(valor as EstadoTramite);
@@ -199,25 +212,9 @@ export default function StaffRtvPage() {
           {ultimoResultado && (
             <Tarjeta
               titulo="Último informe de equipos"
-              icono={
-                ultimoResultado.resultado === "aprobada" ? (
-                  <CheckCircle2 className="text-verde" />
-                ) : ultimoResultado.resultado === "condicionada" ? (
-                  <AlertTriangle className="text-cafe" />
-                ) : (
-                  <XCircle className="text-rojo" />
-                )
-              }
+              icono={iconoResultado(ultimoResultado.resultado)}
               accion={
-                <Insignia
-                  tono={
-                    ultimoResultado.resultado === "aprobada"
-                      ? "exito"
-                      : ultimoResultado.resultado === "condicionada"
-                        ? "aviso"
-                        : "error"
-                  }
-                >
+                <Insignia tono={RESULTADO_TONO[ultimoResultado.resultado]}>
                   {ultimoResultado.resultado}
                   {ultimoResultado.reRevision ? " · Re-revisión" : ""}
                 </Insignia>
