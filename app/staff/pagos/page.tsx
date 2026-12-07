@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { api } from "@/lib/api/cliente";
+import { pedir } from "@/lib/api/cliente";
 import type { Fuente, Recibo } from "@/lib/contracts";
 
 type Config = { fuente: Fuente; caida: boolean; latenciaMs: number };
@@ -15,9 +15,14 @@ export default function PagosPage() {
   const [latencias, setLatencias] = useState<Partial<Record<Fuente, string>>>({});
 
 
+
   const cargar = useCallback(async () => {
     try {
-      const respuesta = await api<Recaudacion>("/api/pagos/dia");
+      const respuesta = await pedir<Recaudacion>(
+        "GET",
+        "/api/pagos/dia"
+      );
+
       setDatos(respuesta);
       setError("");
     } catch (e) {
@@ -32,8 +37,8 @@ export default function PagosPage() {
   useEffect(() => {
     let activo = true;
 
-    api<Recaudacion>("/api/pagos/dia")
-      .then((respuesta) => {
+    pedir<Recaudacion>("GET", "/api/pagos/dia")
+      .then((respuesta: Recaudacion) => {
         if (activo) {
           setDatos(respuesta);
           setError("");
@@ -53,15 +58,34 @@ export default function PagosPage() {
       activo = false;
     };
   }, []);
+
   async function configurar(f: Config, caida: boolean) {
-    setOcupado(f.fuente); setError("");
+    setOcupado(f.fuente);
+    setError("");
+
     try {
-      const latenciaMs = Number(latencias[f.fuente] ?? f.latenciaMs);
-      await api("/api/pagos/fuentes", { method: "POST", body: JSON.stringify({ fuente: f.fuente, caida, latenciaMs }) });
+      const latenciaMs = Number(
+        latencias[f.fuente] ?? f.latenciaMs
+      );
+
+      await pedir("POST", "/api/pagos/fuentes", {
+        fuente: f.fuente,
+        caida,
+        latenciaMs,
+      });
+
       await cargar();
-    } catch (e) { setError(e instanceof Error ? e.message : "No se pudo configurar la fuente"); }
-    finally { setOcupado(null); }
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "No se pudo configurar la fuente"
+      );
+    } finally {
+      setOcupado(null);
+    }
   }
+
   return (
     <section className="mx-auto max-w-6xl space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
