@@ -13,8 +13,17 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { api } from "@/lib/api/cliente";
 import { SEDES, type Turno } from "@/lib/contracts";
+
+async function pedir<T>(ruta: string): Promise<T> {
+  const res = await fetch(ruta);
+  const datos = await res.json().catch(() => null);
+  if (!res.ok) {
+    const mensaje = (datos as { error?: { mensaje?: string } } | null)?.error?.mensaje;
+    throw new Error(mensaje ?? "No se pudo cargar la información");
+  }
+  return datos as T;
+}
 
 interface FilaTablero {
   sedeId: string;
@@ -73,8 +82,8 @@ export default function TurnosYSedes() {
     setError(null);
     try {
       const [resumen, turnos] = await Promise.all([
-        api<Tablero>("/api/turnos/tablero"),
-        api<{ fecha: string; items: TurnoDelDia[] }>("/api/turnos/del-dia"),
+        pedir<Tablero>("/api/turnos/tablero"),
+        pedir<{ fecha: string; items: TurnoDelDia[] }>("/api/turnos/del-dia"),
       ]);
       setTablero(resumen);
       setDia(turnos);
@@ -91,8 +100,8 @@ export default function TurnosYSedes() {
     const iniciar = async () => {
       try {
         const [resumen, turnos] = await Promise.all([
-          api<Tablero>("/api/turnos/tablero"),
-          api<{ fecha: string; items: TurnoDelDia[] }>("/api/turnos/del-dia"),
+          pedir<Tablero>("/api/turnos/tablero"),
+          pedir<{ fecha: string; items: TurnoDelDia[] }>("/api/turnos/del-dia"),
         ]);
         if (!activo) return;
         setTablero(resumen);
