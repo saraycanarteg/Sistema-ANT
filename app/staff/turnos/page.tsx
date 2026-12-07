@@ -1,0 +1,210 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { RefreshCw } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { api } from "@/lib/api/cliente";
+import { SEDES, type Turno } from "@/lib/contracts";
+
+interface FilaTablero {
+  sedeId: string;
+  sede: string;
+  servicio: Turno["servicio"];
+  capacidadHoy: number;
+  libresHoy: number;
+  esperaMin: number;
+  proximoLibre: string | null;
+}
+
+interface Tablero {
+  filas: FilaTablero[];
+  actualizadoEn: string;
+}
+
+interface TurnoDelDia {
+  turnoId: string;
+  tramiteId: string;
+  placa: string;
+  sedeId: string;
+  servicio: Turno["servicio"];
+  fecha: string;
+  hora: string;
+  estado: Turno["estado"];
+  reprogramaciones: number;
+}
+
+const ETIQUETA_SERVICIO: Record<Turno["servicio"], string> = {
+  rtv: "Revisión técnica",
+  ventanilla: "Ventanilla",
+};
+
+const ETIQUETA_ESTADO: Record<Turno["estado"], string> = {
+  vigente: "Vigente",
+  cancelado: "Cancelado",
+  consumido: "Atendido",
+};
+
+const VARIANTE_ESTADO: Record<Turno["estado"], "default" | "secondary" | "outline"> = {
+  vigente: "default",
+  cancelado: "outline",
+  consumido: "secondary",
+};
+
+const nombreSede = (id: string) => SEDES.find((sede) => sede.id === id)?.nombre ?? id;
+
+export default function TurnosYSedes() {
+  const [tablero, setTablero] = useState<Tablero | null>(null);
+  const [dia, setDia] = useState<{ fecha: string; items: TurnoDelDia[] } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [cargando, setCargando] = useState(true);
+
+  const cargar = useCallback(async () => {
+    setCargando(true);
+    setError(null);
+    try {
+      const [resumen, turnos] = await Promise.all([
+        api<Tablero>("/api/turnos/tablero"),
+        api<{ fecha: string; items: TurnoDelDia[] }>("/api/turnos/del-dia"),
+      ]);
+      setTablero(resumen);
+      setDia(turnos);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo cargar la información de turnos");
+    } finally {
+      setCargando(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let activo = true;
+
+    const iniciar = async () => {
+      try {
+        const [resumen, turnos] = await Promise.all([
+          api<Tablero>("/api/turnos/tablero"),
+          api<{ fecha: string; items: TurnoDelDia[] }>("/api/turnos/del-dia"),
+        ]);
+        if (!activo) return;
+        setTablero(resumen);
+        setDia(turnos);
+      } catch (e) {
+        if (!activo) return;
+        setError(e instanceof Error ? e.message : "No se pudo cargar la información de turnos");
+      } finally {
+        if (activo) setCargando(false);
+      }
+    };
+
+    void iniciar();
+    return () => {
+      activo = false;
+    };
+  }, []);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Turnos y sedes</h1>
+          <p className="text-sm text-muted-foreground">
+            Cupos del día, lista de espera y turnos registrados en cada sede.
+          </p>
+        </div>
+        <Button variant="outline" onClick={() => void cargar()} disabled={cargando}>
+          <RefreshCw aria-hidden />
+          Actualizar
+        </Button>
+      </div>
+
+      {error && (
+        <Card className="ring-destructive/40">
+          <CardContent className="text-sm text-destructive">{error}</CardContent>
+        </Card>
+      )}
+
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {tablero?.filas.map((fila) => (
+          <Card key={`${fila.sedeId}-${fila.servicio}`} size="sm">
+            <CardHeader>
+              <CardTitle>{fila.sede}</CardTitle>
+              <CardDescription>{ETIQUETA_SERVICIO[fila.servicio]}</CardDescription>
+            </CardHeader>
+            <CardContent className="grid grid-cols-3 gap-3 text-sm">
+              <div>
+                <p className="text-muted-foreground">Cupos</p>
+                <p className="text-lg font-semibold tabular-nums">
+                  {fila.libresHoy}/{fila.capacidadHoy}
+                </p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Espera</p>
+                <p className="text-lg font-semibold tabular-nums">{fila.esperaMin} min</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Próximo</p>
+                <p className="text-lg font-semibold tabular-nums">{fila.proximoLibre ?? "—"}</p>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </section>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Turnos de hoy</CardTitle>
+          <CardDescription>
+            {dia ? `Fecha ${dia.fecha}` : "Cargando la fecha del sistema…"}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {cargando && !dia ? (
+            <p className="text-sm text-muted-foreground">Cargando turnos…</p>
+          ) : dia && dia.items.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Todavía no hay turnos reservados para hoy.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Hora</TableHead>
+                  <TableHead>Sede</TableHead>
+                  <TableHead>Servicio</TableHead>
+                  <TableHead>Trámite</TableHead>
+                  <TableHead>Placa</TableHead>
+                  <TableHead>Estado</TableHead>
+                  <TableHead className="text-right">Reprogramaciones</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {dia?.items.map((turno) => (
+                  <TableRow key={turno.turnoId}>
+                    <TableCell className="font-mono tabular-nums">{turno.hora}</TableCell>
+                    <TableCell>{nombreSede(turno.sedeId)}</TableCell>
+                    <TableCell>{ETIQUETA_SERVICIO[turno.servicio]}</TableCell>
+                    <TableCell className="font-mono text-xs">{turno.tramiteId}</TableCell>
+                    <TableCell className="font-mono">{turno.placa}</TableCell>
+                    <TableCell>
+                      <Badge variant={VARIANTE_ESTADO[turno.estado]}>
+                        {ETIQUETA_ESTADO[turno.estado]}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">{turno.reprogramaciones}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
