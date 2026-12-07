@@ -1,8 +1,9 @@
 import type { PuertoAntifraude } from "@/lib/contracts";
+import { evaluarIntento } from "./motor";
 
-// STUB de Fase 0 (dueño: Kenned). Sus tablas van en lib/audit/schema.ts (esquema auditoria).
+// Puerto público (dueño: Kenned). Firma congelada en lib/contracts/puertos.ts.
+// Registra el intento, aplica los umbrales de lib/antifraude/reglas.ts y, si se supera
+// alguno, crea una alerta para revisión humana y devuelve permitido: false.
 export const antifraude: PuertoAntifraude = {
-  async evaluar() {
-    return { permitido: true };
-  },
+  evaluar: evaluarIntento,
 };
