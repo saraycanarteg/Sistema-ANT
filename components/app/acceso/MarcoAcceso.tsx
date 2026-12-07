@@ -1,7 +1,7 @@
 import { CalendarCheck2, Fingerprint, Landmark, ReceiptText, ScrollText, Split } from "lucide-react";
 import Link from "next/link";
 import { Insignia } from "@/components/app/Insignia";
-import { FondoOndas } from "@/components/app/Fondo";
+import { FondoPuntos } from "@/components/app/Fondo";
 import { Marca } from "@/components/app/Marca";
 import { TONO_ICONO } from "@/components/app/StatCards";
 import { PalabrasRotativas } from "./PalabrasRotativas";
@@ -87,15 +87,15 @@ function VistaBitacora() {
 }
 
 /**
- * Pantallas de acceso: panel claro con la propuesta de valor y una vista previa del producto a la
+ * Pantallas de acceso: panel gris muy claro con retícula de puntos, la propuesta de valor y una vista previa del producto a la
  * izquierda (escritorio) y el formulario a la derecha. En móvil solo se ve el formulario.
  */
 export function MarcoAcceso({ variante, children }: { variante: keyof typeof CONTENIDO; children: React.ReactNode }) {
   const c = CONTENIDO[variante];
   return (
     <div className="grid min-h-dvh bg-white lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-      <aside className="relative hidden flex-col overflow-hidden border-r border-borde bg-white px-12 py-10 lg:flex xl:px-16">
-        <FondoOndas />
+      <aside className="relative hidden flex-col overflow-hidden border-r border-borde bg-superficie px-12 py-10 lg:flex xl:px-16">
+        <FondoPuntos />
         <Link href="/" className="relative w-fit rounded-md">
           <Marca detalle="titulo" />
         </Link>

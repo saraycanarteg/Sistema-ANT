@@ -24,6 +24,21 @@ export function FondoOndas({ lado = "izquierda", className }: { lado?: "izquierd
   );
 }
 
+/** Retícula de puntos finos que se desvanece hacia abajo: el fondo más sobrio (panel de acceso). */
+export function FondoPuntos({ className }: { className?: string }) {
+  return (
+    <div
+      aria-hidden
+      className={cn("pointer-events-none absolute inset-0 opacity-50", className)}
+      style={{
+        backgroundImage: "radial-gradient(var(--borde-fuerte) 0.8px, transparent 1px)",
+        backgroundSize: "20px 20px",
+        maskImage: "linear-gradient(to bottom, black 0%, transparent 65%)",
+      }}
+    />
+  );
+}
+
 /** Líneas onduladas finas en la parte superior (encabezado de las páginas con menú). */
 export function FondoLineas({ className }: { className?: string }) {
   return (
