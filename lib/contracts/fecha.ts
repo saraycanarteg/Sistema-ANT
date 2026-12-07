@@ -1,8 +1,8 @@
 // Todos usan hoy() en vez de new Date(): DEMO_FECHA fija el día del sistema para la demo
-// y conserva la hora real. Solo en el servidor.
+// y conserva la hora real. En el navegador se usa NEXT_PUBLIC_DEMO_FECHA (mismo valor).
 export function hoy(): Date {
   const real = new Date();
-  const demo = process.env.DEMO_FECHA;
+  const demo = process.env.DEMO_FECHA || process.env.NEXT_PUBLIC_DEMO_FECHA;
   if (!demo) return real;
   const [anio, mes, dia] = demo.split("-").map(Number);
   return new Date(anio, mes - 1, dia, real.getHours(), real.getMinutes(), real.getSeconds());

@@ -30,6 +30,20 @@ pnpm dev        # http://localhost:3000  ·  prueba: http://localhost:3000/api/s
 | `pnpm check` | Lint, tipos y build. Obligatorio antes de cada PR |
 | `pnpm demo` | `db:reset` y luego base y app en contenedores (`docker compose --profile app up --build`) |
 
+## Backend simulado
+
+`NEXT_PUBLIC_USE_MOCKS` dice qué módulos responde `lib/mocks/` (en el navegador, sin base) con las
+mismas formas de `lib/contracts/api.ts`:
+
+- `true`: todo simulado, sin base ni backend.
+- `false`: todo contra la API real.
+- Una lista, como `tramites,pagos,turnos,integracion,privacidad`: solo esos módulos se simulan; el
+  resto (por ejemplo el ingreso con OTP) usa la API real. Es el valor actual: cuando la API de un
+  módulo llega a `main`, se quita de la lista en `.env.example` y en el `Dockerfile`.
+
+Tras cambiarlo, reinicia `pnpm dev`. Para empezar la demo de cero: borra `ant-mocks-v1` del
+localStorage del navegador.
+
 ## Datos de demo
 
 - OTP de ciudadanos: `123456`. Personal: contraseña `demo1234` más OTP.
