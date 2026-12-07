@@ -164,7 +164,9 @@ async function main() {
     ["POST", "/api/rtv/t1/re-revision", cCiudadano],
     ["POST", "/api/rtv/t1/re-revision", cVentanilla],
     ["GET", "/api/excepciones", cCiudadano],
+    ["GET", "/api/excepciones", cRtv],
     ["POST", "/api/excepciones", cCiudadano, { tipo: "reapertura_cupos", motivo: "Motivo de prueba valido" }],
+    ["POST", "/api/excepciones", cRtv, { tipo: "reapertura_cupos", motivo: "Motivo de prueba valido" }],
     ["POST", "/api/excepciones", cAuditor, { tipo: "reapertura_cupos", motivo: "Motivo de prueba valido" }],
     ["POST", "/api/excepciones/e1/aprobar", cCiudadano],
     ["POST", "/api/excepciones/e1/aprobar", cRtv],
@@ -176,9 +178,16 @@ async function main() {
     assert.equal(res.status, 403, `${method} ${path} con rol equivocado debe devolver 403 (dio ${res.status})`);
   }
 
-  // 6. Roles autorizados acceden correctamente a paneles y listas
+  // 6. Roles autorizados acceden a sus paneles y los demás redirigen a su inicio
   assert.equal((await llamar("GET", "/staff/rtv", cRtv)).status, 200);
   assert.equal((await llamar("GET", "/staff/excepciones", cSup1)).status, 200);
+  const rtvEnExc = await llamar("GET", "/staff/excepciones", cRtv);
+  assert.equal(rtvEnExc.status, 307, "rtv1 en /staff/excepciones debe redirigir a /staff/rtv");
+  assert.ok(rtvEnExc.location?.endsWith("/staff/rtv"));
+  const rtvEnAud = await llamar("GET", "/staff/auditoria", cRtv);
+  assert.equal(rtvEnAud.status, 307, "rtv1 en /staff/auditoria debe redirigir a /staff/rtv");
+  const supEnPriv = await llamar("GET", "/staff/privacidad", cSup1);
+  assert.equal(supEnPriv.status, 307, "supervisor1 en /staff/privacidad debe redirigir a /staff");
   assert.equal((await llamar("GET", "/api/rtv/dia", cRtv)).status, 200);
   assert.equal((await llamar("GET", "/api/rtv/dia", cSup1)).status, 200);
   assert.equal((await llamar("GET", "/api/rtv/dia", cAuditor)).status, 200);

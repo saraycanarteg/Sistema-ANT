@@ -63,7 +63,7 @@ export default function StaffExcepcionesPage() {
   const [procesandoId, setProcesandoId] = useState<string | null>(null);
 
   const esSupervisor = tieneRol("supervisor");
-  const puedeSolicitar = tieneRol("rtv", "ventanilla", "supervisor");
+  const puedeSolicitar = tieneRol("ventanilla", "supervisor");
   const items = datos?.items ?? [];
 
   const pendientes = items.filter((i) => i.estado === "pendiente").length;
