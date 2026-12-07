@@ -76,3 +76,24 @@ export const alertas = auditoriaSchema.table(
   },
   (t) => [index("alertas_regla_idx").on(t.regla, t.accion, t.claveRef, t.enMs)],
 );
+
+// ── LOPDP (lib/privacidad) ──────────────────────────────────────────────────
+// Solicitudes de derechos (acceso, rectificación, eliminación) con plazo de 10 días.
+// La cédula solo como referencia HMAC (la misma que usa la bóveda); correo y detalle,
+// cifrados: el auditor los necesita para responder, pero no quedan en claro en la base.
+export const solicitudesDerechos = auditoriaSchema.table(
+  "solicitudes_derechos",
+  {
+    id: text("id").primaryKey(),
+    tipo: text("tipo").notNull(), // acceso | rectificacion | eliminacion
+    titularRef: text("titular_ref").notNull(),
+    contactoCifrado: text("contacto_cifrado").notNull(), // {correo, detalle} cifrado, AAD = id
+    estado: text("estado").notNull().default("pendiente"), // pendiente | atendida | rechazada
+    creadaEn: text("creada_en").notNull(),
+    venceEn: text("vence_en").notNull(),
+    resueltaEn: text("resuelta_en"),
+    resueltaPor: text("resuelta_por"),
+    resolucion: text("resolucion"), // nota del auditor, sin datos personales
+  },
+  (t) => [index("solicitudes_titular_idx").on(t.titularRef)],
+);
