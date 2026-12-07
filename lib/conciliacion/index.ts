@@ -66,6 +66,78 @@ export const fuentesReales: Fuentes = {
 
 // Un turno vale si existe y no se canceló (vigente o consumido en el check-in).
 const turnoValido = (estado: string) => estado !== "cancelado";
+const sedeDe = (f: FilaDia) => f.sedeId ?? "(sin sede)";
+type PorSede = Conciliacion["porSede"][number];
+
+// 1) Atención RTV sin turno válido: la "puerta trasera".
+function atencionesSinTurno(listaRtv: FilaDia[], listaTurnos: FilaDia[]): Diferencia[] {
+  const turnosPorId = new Map(listaTurnos.filter((t) => t.turnoId).map((t) => [t.turnoId!, t]));
+  return listaRtv.flatMap((a): Diferencia[] => {
+    const turno = a.turnoId ? turnosPorId.get(a.turnoId) : undefined;
+    if (turno && turnoValido(turno.estado)) return [];
+    const detalle = turno
+      ? `Atendido con el turno ${a.turnoId}, que está cancelado`
+      : `Atendido con el turno ${a.turnoId ?? "(ninguno)"}, que no existe en el sistema de turnos`;
+    return [{ tipo: "atencion_sin_turno_valido", severidad: "critica", detalle, tramiteId: a.tramiteId, turnoId: a.turnoId, sedeId: a.sedeId }];
+  });
+}
+
+// 2) Más atendidos que turnos por sede (Caso Jaque: 144 turnos, 204 atendidos).
+// Se cuentan turnos distintos: una re-revisión usa el mismo turno.
+function contarPorSede(listaTurnos: FilaDia[], listaRtv: FilaDia[]): PorSede[] {
+  const sedes = [...new Set([...listaTurnos, ...listaRtv].map(sedeDe))].sort((a, b) => a.localeCompare(b));
+  return sedes.map((sedeId) => ({
+    sedeId,
+    turnos: listaTurnos.filter((t) => sedeDe(t) === sedeId && turnoValido(t.estado)).length,
+    atendidos: new Set(listaRtv.filter((a) => sedeDe(a) === sedeId).map((a) => a.turnoId ?? a.tramiteId)).size,
+  }));
+}
+
+function sedesConDeMas(porSede: PorSede[]): Diferencia[] {
+  return porSede
+    .filter((s) => s.atendidos > s.turnos)
+    .map((s) => ({
+      tipo: "mas_atendidos_que_turnos",
+      severidad: "critica",
+      detalle: `${s.atendidos} atendidos y solo ${s.turnos} turnos válidos (${s.atendidos - s.turnos} de más)`,
+      sedeId: s.sedeId,
+    }));
+}
+
+// 3) Turno sin pago: no hay turno sin pago, ni siquiera para exentos.
+// Las consultas van en paralelo; el orden del resultado se conserva.
+async function turnosSinPago(listaTurnos: FilaDia[], pagado: (id: string) => Promise<boolean>): Promise<Diferencia[]> {
+  const validos = listaTurnos.filter((t) => turnoValido(t.estado));
+  const pagados = await Promise.all(validos.map((t) => pagado(t.tramiteId)));
+  return validos
+    .filter((_, i) => !pagados[i])
+    .map((t) => ({ tipo: "turno_sin_pago", severidad: "critica", detalle: "Turno emitido sin pago verificado", tramiteId: t.tramiteId, turnoId: t.turnoId, sedeId: t.sedeId }));
+}
+
+// 4) y 5) Matrícula sin RTV aprobada (salvo exentos) y matrícula sin pago.
+async function matriculasIrregulares(listaMatriculas: FilaDia[], fuentes: Fuentes, pagado: (id: string) => Promise<boolean>): Promise<Diferencia[]> {
+  const revisiones = await Promise.all(
+    listaMatriculas.map(async (m) => {
+      const [aprobada, estaPagada] = await Promise.all([fuentes.rtvAprobada(m.tramiteId), pagado(m.tramiteId)]);
+      const exenta = aprobada ? false : await fuentes.esExento(m.tramiteId);
+      return { m, sinRtv: !aprobada && !exenta, sinPago: !estaPagada };
+    }),
+  );
+  return revisiones.flatMap(({ m, sinRtv, sinPago }) => {
+    const d: Diferencia[] = [];
+    if (sinRtv) d.push({ tipo: "matricula_sin_rtv_aprobada", severidad: "critica", detalle: "Matrícula emitida sin RTV aprobada y sin exención", tramiteId: m.tramiteId });
+    if (sinPago) d.push({ tipo: "matricula_sin_pago", severidad: "critica", detalle: "Matrícula emitida sin pago verificado", tramiteId: m.tramiteId });
+    return d;
+  });
+}
+
+// 6) Pagado sin turno: aviso, puede reservar otro día.
+function pagadosSinTurno(listaPagos: FilaDia[], listaTurnos: FilaDia[]): Diferencia[] {
+  const conTurno = new Set(listaTurnos.filter((t) => turnoValido(t.estado)).map((t) => t.tramiteId));
+  return listaPagos
+    .filter((p) => !conTurno.has(p.tramiteId))
+    .map((p) => ({ tipo: "pagado_sin_turno", severidad: "aviso", detalle: "Pagó hoy y aún no tiene turno válido", tramiteId: p.tramiteId }));
+}
 
 export async function conciliar(fecha: string, fuentes: Fuentes = fuentesReales): Promise<Conciliacion> {
   const [listaTurnos, listaRtv, listaPagos, listaMatriculas] = await Promise.all([
@@ -75,68 +147,22 @@ export async function conciliar(fecha: string, fuentes: Fuentes = fuentesReales)
     fuentes.matriculasDelDia(fecha),
   ]);
 
-  const diferencias: Diferencia[] = [];
-  const turnosPorId = new Map(listaTurnos.filter((t) => t.turnoId).map((t) => [t.turnoId!, t]));
-  const tramitesConTurno = new Set(listaTurnos.filter((t) => turnoValido(t.estado)).map((t) => t.tramiteId));
-  const tramitesPagadosHoy = new Set(listaPagos.map((p) => p.tramiteId));
+  // Un pago de hoy ya confirma; si no, se pregunta al puerto (pudo pagarse otro día).
+  const pagadosHoy = new Set(listaPagos.map((p) => p.tramiteId));
+  const pagado = async (id: string) => pagadosHoy.has(id) || fuentes.estaPagado(id);
 
-  // 1) Atención RTV sin turno válido: la "puerta trasera".
-  for (const a of listaRtv) {
-    const turno = a.turnoId ? turnosPorId.get(a.turnoId) : undefined;
-    if (!turno || !turnoValido(turno.estado)) {
-      diferencias.push({
-        tipo: "atencion_sin_turno_valido",
-        severidad: "critica",
-        detalle: turno ? `Atendido con el turno ${a.turnoId}, que está cancelado` : `Atendido con el turno ${a.turnoId ?? "(ninguno)"}, que no existe en el sistema de turnos`,
-        tramiteId: a.tramiteId,
-        turnoId: a.turnoId,
-        sedeId: a.sedeId,
-      });
-    }
-  }
-
-  // 2) Más atendidos que turnos por sede (Caso Jaque: 144 turnos, 204 atendidos).
-  // Se cuentan turnos distintos: una re-revisión usa el mismo turno.
-  const sedes = new Set([...listaTurnos, ...listaRtv].map((f) => f.sedeId ?? "(sin sede)"));
-  const porSede = [...sedes].sort().map((sedeId) => ({
-    sedeId,
-    turnos: listaTurnos.filter((t) => (t.sedeId ?? "(sin sede)") === sedeId && turnoValido(t.estado)).length,
-    atendidos: new Set(listaRtv.filter((a) => (a.sedeId ?? "(sin sede)") === sedeId).map((a) => a.turnoId ?? a.tramiteId)).size,
-  }));
-  for (const s of porSede) {
-    if (s.atendidos > s.turnos) {
-      diferencias.push({
-        tipo: "mas_atendidos_que_turnos",
-        severidad: "critica",
-        detalle: `${s.atendidos} atendidos y solo ${s.turnos} turnos válidos (${s.atendidos - s.turnos} de más)`,
-        sedeId: s.sedeId,
-      });
-    }
-  }
-
-  // 3) Turno sin pago: no hay turno sin pago, ni siquiera para exentos.
-  for (const t of listaTurnos.filter((x) => turnoValido(x.estado))) {
-    if (!tramitesPagadosHoy.has(t.tramiteId) && !(await fuentes.estaPagado(t.tramiteId))) {
-      diferencias.push({ tipo: "turno_sin_pago", severidad: "critica", detalle: "Turno emitido sin pago verificado", tramiteId: t.tramiteId, turnoId: t.turnoId, sedeId: t.sedeId });
-    }
-  }
-
-  // 4) y 5) Matrícula sin RTV aprobada (salvo exentos) y matrícula sin pago.
-  for (const m of listaMatriculas) {
-    if (!(await fuentes.rtvAprobada(m.tramiteId)) && !(await fuentes.esExento(m.tramiteId))) {
-      diferencias.push({ tipo: "matricula_sin_rtv_aprobada", severidad: "critica", detalle: "Matrícula emitida sin RTV aprobada y sin exención", tramiteId: m.tramiteId });
-    }
-    if (!tramitesPagadosHoy.has(m.tramiteId) && !(await fuentes.estaPagado(m.tramiteId))) {
-      diferencias.push({ tipo: "matricula_sin_pago", severidad: "critica", detalle: "Matrícula emitida sin pago verificado", tramiteId: m.tramiteId });
-    }
-  }
-
-  // 6) Pagado sin turno: aviso, puede reservar otro día.
-  for (const p of listaPagos) {
-    if (!tramitesConTurno.has(p.tramiteId)) {
-      diferencias.push({ tipo: "pagado_sin_turno", severidad: "aviso", detalle: "Pagó hoy y aún no tiene turno válido", tramiteId: p.tramiteId });
-    }
-  }
+  const porSede = contarPorSede(listaTurnos, listaRtv);
+  const [sinPago, matriculas] = await Promise.all([
+    turnosSinPago(listaTurnos, pagado),
+    matriculasIrregulares(listaMatriculas, fuentes, pagado),
+  ]);
+  const diferencias = [
+    ...atencionesSinTurno(listaRtv, listaTurnos),
+    ...sedesConDeMas(porSede),
+    ...sinPago,
+    ...matriculas,
+    ...pagadosSinTurno(listaPagos, listaTurnos),
+  ];
 
   return {
     fecha,
