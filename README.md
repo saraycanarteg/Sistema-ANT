@@ -32,9 +32,16 @@ pnpm dev        # http://localhost:3000  ·  prueba: http://localhost:3000/api/s
 
 ## Backend simulado
 
-Con `NEXT_PUBLIC_USE_MOCKS=true` el frontend responde desde `lib/mocks/` (en el navegador, sin base)
-con las mismas formas de `lib/contracts/api.ts`. Para probar tu API real desde la interfaz, ponlo en
-`false` en tu `.env` y reinicia `pnpm dev`. Para empezar la demo de cero: borra `ant-mocks-v1` del
+`NEXT_PUBLIC_USE_MOCKS` dice qué módulos responde `lib/mocks/` (en el navegador, sin base) con las
+mismas formas de `lib/contracts/api.ts`:
+
+- `true`: todo simulado, sin base ni backend.
+- `false`: todo contra la API real.
+- Una lista, como `tramites,pagos,turnos,integracion,privacidad`: solo esos módulos se simulan; el
+  resto (por ejemplo el ingreso con OTP) usa la API real. Es el valor actual: cuando la API de un
+  módulo llega a `main`, se quita de la lista en `.env.example` y en el `Dockerfile`.
+
+Tras cambiarlo, reinicia `pnpm dev`. Para empezar la demo de cero: borra `ant-mocks-v1` del
 localStorage del navegador.
 
 ## Datos de demo

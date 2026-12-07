@@ -32,7 +32,7 @@ import {
 import { CIUDADANOS, CLAVE_PERSONAL_DEMO, OTP_DEMO, PERSONAL, VEHICULOS } from "@/lib/contracts/seed";
 
 // Dueña: Saray. Backend falso en el navegador con las mismas formas que la API real.
-// Se activa con NEXT_PUBLIC_USE_MOCKS=true. El estado vive en localStorage.
+// Se activa con NEXT_PUBLIC_USE_MOCKS (todo o por módulo). El estado vive en localStorage.
 
 interface Estado {
   sesion: Sesion | null;
@@ -71,6 +71,14 @@ function guardar(e: Estado) {
   try {
     localStorage.setItem(CLAVE, JSON.stringify(e));
   } catch {}
+}
+
+/** Con el ingreso real (lib/api/cliente.ts), copia la sesión para los módulos aún simulados. */
+export function fijarSesionMock(sesion: Sesion | null) {
+  const e = cargar();
+  e.sesion = sesion;
+  e.pendienteOtp = null;
+  guardar(e);
 }
 
 export function reiniciarMocks() {

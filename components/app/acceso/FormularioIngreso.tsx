@@ -73,7 +73,9 @@ export function FormularioIngreso({ variante }: { variante: "ciudadano" | "perso
       const sesion = await api.auth.verificar({ identificador, codigo });
       establecer(sesion);
       notificar(`Bienvenido, ${sesion.nombre}.`);
-      router.push(inicioDe(sesion));
+      // El proxy manda a /staff/ingresar?next=/staff/rtv: al ingresar se vuelve a esa página.
+      const siguiente = new URLSearchParams(window.location.search).get("next");
+      router.push(!ciudadano && siguiente?.startsWith("/staff/") ? siguiente : inicioDe(sesion));
     } catch (err) {
       setError(aErrorApi(err));
       setCodigo("");
