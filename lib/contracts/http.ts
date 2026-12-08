@@ -18,8 +18,10 @@ export function conErrores<C>(handler: (req: Request, ctx: C) => Promise<Respons
         return apiError("VALIDACION_INVALIDA", e.issues.map((i) => i.message).join("; "));
       }
       // La base negó la operación (sin DDL, bitácora de solo inserción): es un acceso denegado.
-      if ((e as { code?: unknown }).code === PERMISO_DENEGADO_BD) {
-        console.error(`base de datos: ${(e as Error).message}`);
+      // Drizzle envuelve el error del driver: el código de Postgres llega en "cause".
+      const origen = ((e as { cause?: unknown })?.cause ?? e) as { code?: unknown; message?: string };
+      if (origen?.code === PERMISO_DENEGADO_BD) {
+        console.error(`base de datos: ${origen.message}`);
         return apiError("ACCESO_DENEGADO", "La base de datos no permite esta operación");
       }
       console.error(e);
