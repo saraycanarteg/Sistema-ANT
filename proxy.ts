@@ -33,11 +33,58 @@ const RUTAS_API_GET_PUBLICAS = new Set([
   "/api/integracion/estado",
 ]);
 
+const RUTAS_API_POST_PUBLICAS = new Set([
+  "/api/auth/otp",
+  "/api/auth/verify",
+  "/api/auth/logout",
+  "/api/privacidad/solicitudes",
+]);
+
+interface ReglaApi {
+  match: (pathname: string, method: string) => boolean;
+  roles: readonly Rol[];
+}
+
+const REGLAS_API: readonly ReglaApi[] = [
+  { match: (p) => p.startsWith("/api/auth/usuarios/"), roles: ["supervisor"] },
+  { match: (p) => p === "/api/rtv/dia", roles: ["rtv", "supervisor", "auditor"] },
+  { match: (p) => p.startsWith("/api/rtv/"), roles: ["rtv"] },
+  { match: (p) => p.startsWith("/api/excepciones/") && p.endsWith("/aprobar"), roles: ["supervisor"] },
+  { match: (p) => p.startsWith("/api/excepciones/") && p.endsWith("/revisar"), roles: ["auditor"] },
+  { match: (p, m) => p === "/api/excepciones" && m === "GET", roles: ["ventanilla", "supervisor", "auditor"] },
+  { match: (p, m) => p === "/api/excepciones" && m === "POST", roles: ["ventanilla", "supervisor"] },
+  { match: (p) => p === "/api/registro/cierre", roles: ["ventanilla", "supervisor"] },
+  { match: (p) => p.startsWith("/api/registro/historico/"), roles: ["ventanilla", "supervisor", "auditor"] },
+  { match: (p) => p === "/api/integracion/outbox", roles: ["supervisor", "auditor"] },
+  { match: (p) => p === "/api/integracion/legado" || p === "/api/integracion/procesar", roles: ["supervisor"] },
+  { match: (p) => p === "/api/pagos/dia", roles: ["supervisor", "auditor"] },
+  { match: (p) => p === "/api/pagos/fuentes", roles: ["supervisor"] },
+  { match: (p) => p === "/api/pagos/ordenes" || p.startsWith("/api/pagos/ordenes/"), roles: ["ciudadano"] },
+  { match: (p) => p === "/api/turnos/del-dia", roles: ["rtv", "ventanilla", "supervisor", "auditor"] },
+  { match: (p) => p === "/api/turnos/capacidad", roles: ["supervisor"] },
+  { match: (p) => p === "/api/turnos/slots", roles: ["ciudadano"] },
+  { match: (p, m) => p === "/api/turnos" && m === "POST", roles: ["ciudadano"] },
+  {
+    match: (p) =>
+      p.startsWith("/api/turnos/") &&
+      (p.endsWith("/cancelar") || p.endsWith("/reprogramar") || p.endsWith("/lista-espera")),
+    roles: ["ciudadano"],
+  },
+  { match: (p) => p === "/api/tramites/mis", roles: ["ciudadano"] },
+  { match: (p, m) => p === "/api/tramites" && m === "POST", roles: ["ciudadano"] },
+  { match: (p) => p.startsWith("/api/auditoria/"), roles: ["auditor", "supervisor"] },
+  { match: (p) => p.startsWith("/api/privacidad/solicitudes"), roles: ["auditor"] },
+];
+
 function esRutaApiPublica(pathname: string, method: string): boolean {
-  if (pathname.startsWith("/api/auth/")) return true;
   if (method === "GET" && RUTAS_API_GET_PUBLICAS.has(pathname)) return true;
-  if (method === "POST" && pathname === "/api/privacidad/solicitudes") return true;
+  if (method === "POST" && RUTAS_API_POST_PUBLICAS.has(pathname)) return true;
   return false;
+}
+
+function rolesRequeridosParaApi(pathname: string, method: string): readonly Rol[] | null {
+  const regla = REGLAS_API.find((r) => r.match(pathname, method));
+  return regla ? regla.roles : null;
 }
 
 function rolesRequeridosParaStaff(pathname: string): readonly Rol[] | null {
@@ -71,6 +118,15 @@ export async function proxy(req: NextRequest) {
     const payload = await verificarSesionToken(token);
     if (!payload) {
       return apiError("NO_AUTENTICADO", "Debes iniciar sesión para continuar");
+    }
+
+    const rolesPermitidos = rolesRequeridosParaApi(pathname, req.method);
+    if (rolesPermitidos) {
+      const tieneRol = payload.roles.some((rol) => rolesPermitidos.includes(rol));
+      const soloPersonal = !rolesPermitidos.includes("ciudadano");
+      if (!tieneRol || (soloPersonal && !payload.mfa)) {
+        return apiError("ACCESO_DENEGADO", "No tienes permisos para realizar esta acción");
+      }
     }
     return NextResponse.next();
   }
