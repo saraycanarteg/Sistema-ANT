@@ -24,7 +24,9 @@ pnpm dev        # http://localhost:3000  ·  prueba: http://localhost:3000/api/s
 | Comando | Qué hace |
 | --- | --- |
 | `pnpm db:up` | Levanta solo PostgreSQL (puerto 5434) |
-| `pnpm db:push` | Aplica los `lib/*/schema.ts` y luego los `lib/*/sql/*.sql` |
+| `pnpm db:push` | Aplica los `lib/*/schema.ts`, los `lib/*/sql/*.sql` y los roles de base (`db:roles`) |
+| `pnpm db:roles:verificar` | Prueba que ningún rol de la app pueda hacer DDL, apagar triggers ni leer esquemas ajenos |
+| `pnpm db:alterar-bitacora` | Demo E9: altera un evento como DBA (rol dueño) para que la verificación lo detecte |
 | `pnpm db:seed` | Ejecuta el `seed.ts` de cada módulo |
 | `pnpm db:reset` | Borra el volumen y hace up, push y seed |
 | `pnpm check` | Lint, tipos y build. Obligatorio antes de cada PR |

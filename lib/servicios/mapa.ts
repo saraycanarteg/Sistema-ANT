@@ -21,6 +21,16 @@ export type Modulo = keyof typeof SERVICIO_DE;
 
 export const esModulo = (m: string): m is Modulo => Object.hasOwn(SERVICIO_DE, m);
 
+/** Esquemas de la base de cada servicio: su rol (svc_<servicio>) solo puede tocar estos. */
+export const ESQUEMAS_DE: Record<NombreServicio, readonly string[]> = {
+  identidad: ["identidad"],
+  rtv: ["rtv"],
+  turnos: ["turnos"],
+  pagos: ["pagos"],
+  tramites: ["tramites", "registro", "integracion"],
+  auditoria: ["auditoria"],
+};
+
 /** Nombre para mensajes: "El servicio de pagos no está disponible". */
 export const ETIQUETA_SERVICIO: Record<NombreServicio, string> = {
   identidad: "identidad",
