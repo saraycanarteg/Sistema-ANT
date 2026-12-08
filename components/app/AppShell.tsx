@@ -162,7 +162,9 @@ function Sidebar({
   if (!sesion) return null;
 
   const items = NAVEGACION[area].filter((i) => tieneRol(...i.roles));
-  const iniciales = sesion.nombre
+  // Sin el servicio de identidad la sesión llega sin nombre (sesion.degradada).
+  const nombre = sesion.nombre || "Sesión verificada";
+  const iniciales = nombre
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
@@ -227,13 +229,13 @@ function Sidebar({
         <div className={`flex items-center gap-2.5 py-1.5 ${plegada ? "justify-center" : "px-2"}`}>
           <span
             aria-hidden
-            title={plegada ? `${sesion.nombre} · ${roles}` : undefined}
+            title={plegada ? `${nombre} · ${roles}` : undefined}
             className="flex size-8 shrink-0 items-center justify-center rounded-full bg-amarillo text-xs font-bold text-cafe"
           >
             {iniciales}
           </span>
           <div className={plegada ? "sr-only" : "min-w-0 leading-tight"}>
-            <p className="truncate text-sm font-semibold text-texto">{sesion.nombre}</p>
+            <p className="truncate text-sm font-semibold text-texto">{nombre}</p>
             <p className="truncate text-xs text-texto-suave">{roles}</p>
           </div>
         </div>

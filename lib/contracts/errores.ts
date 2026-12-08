@@ -20,6 +20,7 @@ export const CODIGOS = {
   ERROR_INTERNO: 500,
   FUENTE_SIN_RESPUESTA: 503,
   SUIT_NO_DISPONIBLE: 503,
+  SERVICIO_NO_DISPONIBLE: 503,
 } as const;
 export type CodigoError = keyof typeof CODIGOS;
 

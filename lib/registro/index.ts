@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { conectar } from "@/lib/servicios";
 import { Vehiculo, type PuertoRegistro } from "@/lib/contracts";
 import { vehiculos } from "./schema";
 
@@ -22,7 +23,7 @@ export async function buscarVehiculoPorVin(vin: string) {
   return fila ? aVehiculo(fila) : null;
 }
 
-export const registro: PuertoRegistro = {
+export const registro: PuertoRegistro = conectar("registro", {
   async validarTitularidad(placa, cedula) {
     const [fila] = await db
       .select()
@@ -64,4 +65,4 @@ export const registro: PuertoRegistro = {
   async listarDelDia() {
     return [];
   },
-};
+});

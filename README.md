@@ -29,6 +29,25 @@ pnpm dev        # http://localhost:3000  ·  prueba: http://localhost:3000/api/s
 | `pnpm db:reset` | Borra el volumen y hace up, push y seed |
 | `pnpm check` | Lint, tipos y build. Obligatorio antes de cada PR |
 | `pnpm demo` | `db:reset` y luego base y app en contenedores (`docker compose --profile app up --build`) |
+| `pnpm servicios` | `db:reset` y luego un contenedor por módulo detrás del gateway, en http://localhost:3000 |
+| `pnpm servicios:caida` | Apaga pagos, identidad y auditoría de a uno y comprueba que el resto sigue atendiendo |
+| `pnpm servicios:bajar` | Detiene los contenedores de `pnpm servicios` |
+
+## Servicios separados
+
+`pnpm dev` corre todo en un proceso. `pnpm servicios` levanta la misma imagen seis veces, una por
+dueño (`identidad`, `rtv`, `turnos`, `pagos`, `tramites`, `auditoria`), más `web` (páginas) y un
+gateway nginx. Si un servicio se cae, solo sus rutas responden `503 SERVICIO_NO_DISPONIBLE`. Si su
+proceso termina por un error, docker lo reinicia. `GET /api/salud` dice cuáles responden. Detalle y
+reglas: `AGENTS.md`.
+
+```bash
+docker compose --profile servicios stop pagos    # simula la caída
+curl localhost:3000/api/salud                    # "pagos": "caido", el resto "arriba"
+docker compose --profile servicios start pagos
+```
+
+Para usar otros puertos: `PUERTO_WEB=3300 PUERTO_DB=5436 pnpm servicios`.
 
 ## Backend simulado
 

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { conectar } from "@/lib/servicios";
 import {
   ErrorDominio,
   hoy,
@@ -129,7 +130,7 @@ export async function setLegadoCaido(caido: boolean): Promise<void> {
   legadoCaido = caido;
 }
 
-export const integracion: PuertoIntegracion = {
+export const integracion: PuertoIntegracion = conectar("integracion", {
   async estado() {
     return {
       legado: legadoCaido ? ("caido" as const) : ("arriba" as const),
@@ -137,4 +138,4 @@ export const integracion: PuertoIntegracion = {
       pendientes: await contarPendientes(),
     };
   },
-};
+});

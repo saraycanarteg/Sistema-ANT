@@ -12,8 +12,11 @@
     "db:up": "docker compose up -d --wait db",
     "db:push": "drizzle-kit push && node --env-file-if-exists=.env --import tsx scripts/db/sql.ts",
     "db:seed": "node --env-file-if-exists=.env --import tsx scripts/db/seed.ts",
-    "db:reset": "docker compose down -v && pnpm db:up && pnpm db:push && pnpm db:seed",
-    "demo": "pnpm db:reset && docker compose --profile app up --build"
+    "db:reset": "docker compose --profile app --profile servicios down -v && pnpm db:up && pnpm db:push && pnpm db:seed",
+    "demo": "pnpm db:reset && docker compose --profile app up --build",
+    "servicios": "pnpm db:reset && docker compose --profile servicios up --build -d --wait",
+    "servicios:caida": "node --env-file-if-exists=.env --import tsx scripts/servicios/caida.ts",
+    "servicios:bajar": "docker compose --profile servicios down"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.12",
