@@ -1,9 +1,10 @@
 import { ErrorDominio, puedeTransicionar, type PuertoTramites, type Tramite } from "@/lib/contracts";
+import { conectar } from "@/lib/servicios";
 
 // STUB de Fase 0 (dueño: Pablo): guarda en memoria, pero ya valida TRANSICIONES.
 const memoria = new Map<string, Tramite>();
 
-export const tramites: PuertoTramites = {
+export const tramites: PuertoTramites = conectar("tramites", {
   async crear(i) {
     const ahora = new Date().toISOString();
     const tramite: Tramite = {
@@ -32,4 +33,4 @@ export const tramites: PuertoTramites = {
     memoria.set(id, nuevo);
     return nuevo;
   },
-};
+});

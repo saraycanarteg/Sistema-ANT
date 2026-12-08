@@ -223,6 +223,19 @@ export async function verificarOtp(
   return { sesion, token };
 }
 
+// Misma regla para la sesión completa y para la de respaldo (lib/identity/respaldo.ts).
+export function exigirRoles(rolesUsuario: Rol[], mfa: boolean, rolesRequeridos?: Rol[]): void {
+  if (!rolesRequeridos || rolesRequeridos.length === 0) return;
+  const tienePermiso = rolesRequeridos.some((rol) => rolesUsuario.includes(rol));
+  if (!tienePermiso) {
+    throw new ErrorDominio("ACCESO_DENEGADO", "No tienes permisos para realizar esta acción");
+  }
+  const soloPersonal = !rolesRequeridos.includes("ciudadano");
+  if (soloPersonal && !mfa) {
+    throw new ErrorDominio("ACCESO_DENEGADO", "Se requiere autenticación MFA de personal");
+  }
+}
+
 export async function obtenerSesion(req: Request, rolesRequeridos?: Rol[]): Promise<Sesion> {
   const token = extraerCookieDeRequest(req, SESSION_COOKIE_NAME);
   const payload = await verificarSesionToken(token);
@@ -244,16 +257,7 @@ export async function obtenerSesion(req: Request, rolesRequeridos?: Rol[]): Prom
   }
 
   const rolesUsuario = registro.usuario.roles as Rol[];
-  if (rolesRequeridos && rolesRequeridos.length > 0) {
-    const tienePermiso = rolesRequeridos.some((rol) => rolesUsuario.includes(rol));
-    if (!tienePermiso) {
-      throw new ErrorDominio("ACCESO_DENEGADO", "No tienes permisos para realizar esta acción");
-    }
-    const soloPersonal = !rolesRequeridos.includes("ciudadano");
-    if (soloPersonal && !registro.sesion.mfa) {
-      throw new ErrorDominio("ACCESO_DENEGADO", "Se requiere autenticación MFA de personal");
-    }
-  }
+  exigirRoles(rolesUsuario, registro.sesion.mfa, rolesRequeridos);
 
   return {
     usuarioId: registro.usuario.id,

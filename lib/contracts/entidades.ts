@@ -28,6 +28,9 @@ export const Sesion = z.object({
   roles: z.array(Rol),
   mfa: z.boolean(),
   expiraEn: z.string(),
+  // true si identidad no respondió y la sesión se validó solo con el JWT firmado:
+  // trae usuario, roles y MFA, pero cédula y nombre llegan vacíos.
+  degradada: z.boolean().optional(),
 });
 export type Sesion = z.infer<typeof Sesion>;
 
