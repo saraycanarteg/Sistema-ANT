@@ -2,6 +2,9 @@ import { connection } from "next/server";
 import { ZodError } from "zod";
 import { apiError, ErrorDominio } from "./errores";
 
+// Código de PostgreSQL cuando el rol de la app no tiene el permiso (scripts/db/roles.ts).
+const PERMISO_DENEGADO_BD = "42501";
+
 // Envuelve un Route Handler: nunca se prerenderiza (no toca la base en el build)
 // y convierte ErrorDominio y ZodError en { error: { codigo, mensaje } }.
 export function conErrores<C>(handler: (req: Request, ctx: C) => Promise<Response>) {
@@ -13,6 +16,11 @@ export function conErrores<C>(handler: (req: Request, ctx: C) => Promise<Respons
       if (e instanceof ErrorDominio) return apiError(e.codigo, e.message);
       if (e instanceof ZodError) {
         return apiError("VALIDACION_INVALIDA", e.issues.map((i) => i.message).join("; "));
+      }
+      // La base negó la operación (sin DDL, bitácora de solo inserción): es un acceso denegado.
+      if ((e as { code?: unknown }).code === PERMISO_DENEGADO_BD) {
+        console.error(`base de datos: ${(e as Error).message}`);
+        return apiError("ACCESO_DENEGADO", "La base de datos no permite esta operación");
       }
       console.error(e);
       return apiError("ERROR_INTERNO", "Error inesperado");
