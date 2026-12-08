@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { Vehiculo, type PuertoRegistro } from "@/lib/contracts";
@@ -17,7 +17,11 @@ function aVehiculo(fila: typeof vehiculos.$inferSelect): Vehiculo {
   });
 }
 
-// STUB de Fase 0 (dueño: Pablo): lee los vehículos del seed común.
+export async function buscarVehiculoPorVin(vin: string) {
+  const [fila] = await db.select().from(vehiculos).where(eq(vehiculos.vin, vin)).limit(1);
+  return fila ? aVehiculo(fila) : null;
+}
+
 export const registro: PuertoRegistro = {
   async validarTitularidad(placa, cedula) {
     const [fila] = await db
@@ -57,9 +61,7 @@ export const registro: PuertoRegistro = {
     return fila ? aVehiculo(fila) : null;
   },
 
-  async listarDelDia(fecha) {
-    // El registro no genera eventos por sí solo; mantiene una consulta diaria compatible
-    // con la conciliación mediante su puerto público.
+  async listarDelDia() {
     return [];
   },
 };
