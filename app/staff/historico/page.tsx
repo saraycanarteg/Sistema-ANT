@@ -5,7 +5,7 @@ import { History, Search } from "lucide-react";
 import { EncabezadoPagina, Tarjeta, Dato, AvisoError, Vacio } from "@/components/app/Pagina";
 import { Boton } from "@/components/app/Boton";
 import { Campo } from "@/components/app/Campo";
-import { aErrorApi, type ErrorApi } from "@/lib/api";
+import { aErrorApi, ErrorApi } from "@/lib/api";
 import type { Matricula } from "@/lib/contracts";
 
 async function cargarHistorico(placa: string): Promise<{ items: Matricula[] }> {
