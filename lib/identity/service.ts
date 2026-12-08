@@ -3,7 +3,14 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { antifraude } from "@/lib/antifraude";
 import { audit } from "@/lib/audit";
-import { Cedula, ErrorDominio, type Rol, type Sesion } from "@/lib/contracts";
+import {
+  Cedula,
+  ErrorDominio,
+  type OtpEnviado,
+  type Rol,
+  type Sesion,
+  type VerificarOtp,
+} from "@/lib/contracts";
 import { OTP_DEMO } from "@/lib/contracts/seed";
 import { db } from "@/lib/db";
 import { hashOtp, verificarClave, verificarHashHex } from "./crypto";
@@ -33,14 +40,6 @@ export const SolicitarOtpSchema = z.union([
 ]);
 export type SolicitarOtpInput = z.infer<typeof SolicitarOtpSchema>;
 
-const CodigoOtp = z.string().regex(/^\d{6}$/, "El código OTP debe tener 6 dígitos");
-
-export const VerificarOtpSchema = z.object({
-  identificador: z.string().trim().min(1, "Identificador requerido"),
-  codigo: CodigoOtp,
-});
-export type VerificarOtpInput = z.infer<typeof VerificarOtpSchema>;
-
 function enmascararDestino(input: SolicitarOtpInput): string {
   if ("usuario" in input) return `${input.usuario} · MFA`;
   return `${input.cedula.slice(0, 2)}•••••${input.cedula.slice(-3)}`;
@@ -59,7 +58,7 @@ export function esPeticionHttps(req: Request): boolean {
 export async function solicitarOtp(
   input: SolicitarOtpInput,
   meta: { ip: string },
-): Promise<{ destino: string; expiraEn: string }> {
+): Promise<OtpEnviado> {
   const esPersonal = "usuario" in input;
   const userRow = esPersonal
     ? (await db.select().from(usuarios).where(eq(usuarios.usuario, input.usuario)).limit(1))[0]
@@ -128,12 +127,13 @@ export async function solicitarOtp(
   };
 }
 
-async function resolverDesafioOtp(input: VerificarOtpInput) {
-  const esCedula = Cedula.safeParse(input.identificador).success;
+async function resolverDesafioOtp(input: VerificarOtp) {
+  const identificador = input.identificador.trim();
+  const esCedula = Cedula.safeParse(identificador).success;
   const flujoEsperado = esCedula ? "ciudadano" : "personal";
   const userFilter = esCedula
-    ? eq(usuarios.cedula, input.identificador)
-    : eq(usuarios.usuario, input.identificador);
+    ? eq(usuarios.cedula, identificador)
+    : eq(usuarios.usuario, identificador);
 
   const rows = await db
     .select({ otp: otps, usuario: usuarios })
@@ -146,7 +146,7 @@ async function resolverDesafioOtp(input: VerificarOtpInput) {
 }
 
 export async function verificarOtp(
-  input: VerificarOtpInput,
+  input: VerificarOtp,
   meta: { ip: string },
 ): Promise<{ sesion: Sesion; token: string }> {
   const encontrado = await resolverDesafioOtp(input);

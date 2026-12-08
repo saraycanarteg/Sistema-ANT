@@ -15,43 +15,31 @@ function extraerCookie(res: Response): string {
   return setCookie.split(";")[0];
 }
 
-async function loginCiudadano(cedula: string): Promise<string> {
+async function iniciarSesion(
+  cuerpoOtp: { cedula: string } | { usuario: string; clave: string },
+  identificador: string,
+): Promise<string> {
   const r1 = await fetch(`${BASE_URL}/api/auth/otp`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ cedula }),
+    body: JSON.stringify(cuerpoOtp),
   });
-  assert.equal(r1.status, 200, `OTP ciudadano falló (${r1.status})`);
+  assert.equal(r1.status, 200, `OTP (${identificador}) falló (${r1.status})`);
   const otpBody = (await r1.json()) as { destino?: string; expiraEn?: string };
-  assert.ok(otpBody.destino && otpBody.expiraEn, "OTP ciudadano debe devolver { destino, expiraEn }");
+  assert.ok(otpBody.destino && otpBody.expiraEn, "OTP debe devolver { destino, expiraEn }");
 
   const r2 = await fetch(`${BASE_URL}/api/auth/verify`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ identificador: cedula, codigo: OTP_DEMO }),
+    body: JSON.stringify({ identificador, codigo: OTP_DEMO }),
   });
-  assert.equal(r2.status, 200, `Verify ciudadano falló (${r2.status})`);
+  assert.equal(r2.status, 200, `Verify (${identificador}) falló (${r2.status})`);
   return extraerCookie(r2);
 }
 
-async function loginPersonal(usuario: string): Promise<string> {
-  const r1 = await fetch(`${BASE_URL}/api/auth/otp`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ usuario, clave: CLAVE_PERSONAL_DEMO }),
-  });
-  assert.equal(r1.status, 200, `OTP personal (${usuario}) falló (${r1.status})`);
-  const otpBody = (await r1.json()) as { destino?: string; expiraEn?: string };
-  assert.ok(otpBody.destino && otpBody.expiraEn, "OTP personal debe devolver { destino, expiraEn }");
-
-  const r2 = await fetch(`${BASE_URL}/api/auth/verify`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ identificador: usuario, codigo: OTP_DEMO }),
-  });
-  assert.equal(r2.status, 200, `Verify personal (${usuario}) falló (${r2.status})`);
-  return extraerCookie(r2);
-}
+const loginCiudadano = (cedula: string) => iniciarSesion({ cedula }, cedula);
+const loginPersonal = (usuario: string) =>
+  iniciarSesion({ usuario, clave: CLAVE_PERSONAL_DEMO }, usuario);
 
 async function llamar(
   method: string,
@@ -136,7 +124,7 @@ async function main() {
     ["GET", "/api/pagos/dia"],
     ["POST", "/api/pagos/fuentes"],
     ["GET", "/api/turnos/del-dia"],
-    ["POST", "/api/turnos/capacidad"],
+    ["PATCH", "/api/turnos/capacidad"],
     ["GET", "/api/auditoria/eventos"],
     ["GET", "/api/auditoria/verificar"],
     ["GET", "/api/auditoria/exportar"],
@@ -164,7 +152,9 @@ async function main() {
     ["POST", "/api/rtv/t1/re-revision", cCiudadano],
     ["POST", "/api/rtv/t1/re-revision", cVentanilla],
     ["GET", "/api/excepciones", cCiudadano],
+    ["GET", "/api/excepciones", cRtv],
     ["POST", "/api/excepciones", cCiudadano, { tipo: "reapertura_cupos", motivo: "Motivo de prueba valido" }],
+    ["POST", "/api/excepciones", cRtv, { tipo: "reapertura_cupos", motivo: "Motivo de prueba valido" }],
     ["POST", "/api/excepciones", cAuditor, { tipo: "reapertura_cupos", motivo: "Motivo de prueba valido" }],
     ["POST", "/api/excepciones/e1/aprobar", cCiudadano],
     ["POST", "/api/excepciones/e1/aprobar", cRtv],
@@ -176,9 +166,16 @@ async function main() {
     assert.equal(res.status, 403, `${method} ${path} con rol equivocado debe devolver 403 (dio ${res.status})`);
   }
 
-  // 6. Roles autorizados acceden correctamente a paneles y listas
+  // 6. Roles autorizados acceden a sus paneles y los demás redirigen a su inicio
   assert.equal((await llamar("GET", "/staff/rtv", cRtv)).status, 200);
   assert.equal((await llamar("GET", "/staff/excepciones", cSup1)).status, 200);
+  const rtvEnExc = await llamar("GET", "/staff/excepciones", cRtv);
+  assert.equal(rtvEnExc.status, 307, "rtv1 en /staff/excepciones debe redirigir a /staff/rtv");
+  assert.ok(rtvEnExc.location?.endsWith("/staff/rtv"));
+  const rtvEnAud = await llamar("GET", "/staff/auditoria", cRtv);
+  assert.equal(rtvEnAud.status, 307, "rtv1 en /staff/auditoria debe redirigir a /staff/rtv");
+  const supEnPriv = await llamar("GET", "/staff/privacidad", cSup1);
+  assert.equal(supEnPriv.status, 307, "supervisor1 en /staff/privacidad debe redirigir a /staff");
   assert.equal((await llamar("GET", "/api/rtv/dia", cRtv)).status, 200);
   assert.equal((await llamar("GET", "/api/rtv/dia", cSup1)).status, 200);
   assert.equal((await llamar("GET", "/api/rtv/dia", cAuditor)).status, 200);
