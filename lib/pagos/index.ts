@@ -5,6 +5,7 @@ import { audit } from "@/lib/audit";
 import { antifraude } from "@/lib/antifraude";
 import { registro } from "@/lib/registro";
 import { tramites } from "@/lib/tramites";
+import { conectar } from "@/lib/servicios";
 import { ErrorDominio, MUNICIPIOS, hoy, hoyISO, type EstadoTramite, type Fuente, type ItemPrevalidacion, type OrdenPago, type Prevalidacion, type PuertoPagos, type Recibo, type Sesion } from "@/lib/contracts";
 import { consultarFuente, FUENTES } from "@/lib/externos";
 import { avisos, consultas, fuentes, obligaciones, ordenes, recibos } from "./schema";
@@ -149,4 +150,5 @@ export async function configurarFuente(fuente: Fuente, caida: boolean, actor: st
 }
 
 // Puerto congelado: no cambia ninguna de las cuatro firmas compartidas.
-export const pagos: PuertoPagos = { prevalidar, estaPagado, async calendario(placa) { return calcularCalendario(await obtenerVehiculo(placa), hoy()); }, listarDelDia };
+// prevalidar consulta cinco fuentes externas (hasta 2 s cada una, en paralelo): más margen.
+export const pagos: PuertoPagos = conectar("pagos", { prevalidar, estaPagado, async calendario(placa) { return calcularCalendario(await obtenerVehiculo(placa), hoy()); }, listarDelDia }, { timeoutMs: 8000 });

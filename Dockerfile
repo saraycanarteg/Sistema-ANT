@@ -11,7 +11,8 @@ FROM base AS build
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_DEMO_FECHA=2026-06-15 NEXT_PUBLIC_USE_MOCKS=tramites,pagos,turnos,integracion,privacidad
-RUN pnpm build
+# public/ no está en el repo: se crea vacía para que el COPY de abajo no falle.
+RUN mkdir -p public && pnpm build
 
 FROM node:24-alpine
 WORKDIR /app

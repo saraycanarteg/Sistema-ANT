@@ -37,6 +37,10 @@ Investigación, SRS y casos de abuso (MA-01…MA-09): repo `ant-sistema`.
 9. **Solo datos ficticios**, desde `lib/contracts/seed.ts`.
 10. **Antes de un PR:** `git merge origin/main` y `pnpm check` en verde. Commits con prefijo del módulo:
     `turnos: reserva atómica de cupos`.
+11. **Servicios:** el puerto de cada módulo se exporta envuelto en `conectar("<módulo>", {...})` de
+    `@/lib/servicios`. Así el mismo código corre como monolito (`pnpm dev`) o con un contenedor por
+    servicio (`pnpm servicios`). Nunca llames a otro módulo por HTTP a mano ni compartas estado en
+    memoria entre módulos: con servicios separados viven en procesos distintos.
 
 ## Diseño de pantallas
 
@@ -72,7 +76,7 @@ No inventes colores ni componentes: usa los de `components/app/`.
 
 | Persona | Carpetas y archivos |
 | --- | --- |
-| Saray | `app/layout.tsx`, `app/(publico)/**`, `app/(ciudadano)/**`, `app/staff/layout.tsx`, `app/staff/page.tsx`, `app/staff/ingresar/**`, `app/api/salud/**`, `components/**`, `lib/api/**`, `lib/mocks/**`, `lib/contracts/**`, `lib/db/**`, `lib/utils.ts`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `docker-compose.yml`, `Dockerfile`, `drizzle.config.ts`, `next.config.ts`, `scripts/db/**`, `.github/**`, `README.md`, `AGENTS.md` |
+| Saray | `app/layout.tsx`, `app/(publico)/**`, `app/(ciudadano)/**`, `app/staff/layout.tsx`, `app/staff/page.tsx`, `app/staff/ingresar/**`, `app/api/salud/**`, `components/**`, `lib/api/**`, `lib/mocks/**`, `lib/contracts/**`, `lib/db/**`, `lib/utils.ts`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `docker-compose.yml`, `Dockerfile`, `drizzle.config.ts`, `next.config.ts`, `scripts/db/**`, `.github/**`, `README.md`, `AGENTS.md`, `lib/servicios/**`, `app/interno/**`, `infra/**`, `scripts/servicios/**` |
 | Carlos | `proxy.ts`, `app/api/auth/**`, `app/api/excepciones/**`, `app/api/rtv/**`, `lib/identity/**`, `lib/excepciones/**`, `lib/rtv/**`, `app/staff/rtv/**`, `app/staff/excepciones/**` |
 | Alexander | `app/api/turnos/**`, `lib/turnos/**`, `app/staff/turnos/**`, `scripts/concurrencia.ts` |
 | Alexander T. | `app/api/pagos/**`, `lib/pagos/**`, `lib/externos/**`, `app/staff/pagos/**` |
@@ -83,3 +87,23 @@ Cada módulo con base tiene `schema.ts` (su `pgSchema`), `seed.ts` (sus datos) y
 `sql/*.sql`. Esquemas: `identidad` (Carlos, incluye excepciones), `rtv` (Carlos), `turnos` (Alexander),
 `pagos` (Alexander T., incluye simuladores), `tramites`, `registro`, `integracion` (Pablo) y
 `auditoria` (Kenned, incluye antifraude y LOPDP).
+
+## Servicios
+
+Con `pnpm servicios` cada dueño corre en su contenedor, con la misma imagen y `SERVICIO=<nombre>`
+(`lib/servicios/mapa.ts`). El gateway (`infra/gateway/nginx.conf`) reparte `/api/<módulo>/*`, y
+`web` sirve las páginas, `/api/salud` y `/api/auth/me`.
+
+| Servicio | Módulos | Si se cae |
+| --- | --- | --- |
+| `identidad` | identity, excepciones | No se puede ingresar. Quien ya tiene sesión sigue con el JWT (`sesion.degradada`). |
+| `rtv` | rtv | 503 en `/api/rtv/*` |
+| `turnos` | turnos | 503 en `/api/turnos/*` y en el check-in de RTV |
+| `pagos` | pagos, externos | 503 en `/api/pagos/*` y en lo que lo consulta (reserva, conciliación) |
+| `tramites` | tramites, registro, integracion | 503 en sus rutas y en lo que los consulta |
+| `auditoria` | audit, antifraude, conciliacion, privacidad | `audit.emit` encola y reintenta, y `antifraude.evaluar` deja pasar |
+
+Las llamadas entre servicios van a `/interno/<módulo>/<método>` con `SERVICIO_TOKEN`, un tiempo
+máximo y un cortacircuitos. Los errores de dominio llegan tal cual; si el dueño no responde, se
+devuelve `SERVICIO_NO_DISPONIBLE` (503) o el respaldo que declare su `conectar()`.
+Postgres sigue siendo compartido: si cae la base, cae todo.
