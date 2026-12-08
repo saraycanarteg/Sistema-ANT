@@ -1,4 +1,4 @@
-import { bigint, bigserial, boolean, index, pgSchema, text } from "drizzle-orm/pg-core";
+import { bigint, bigserial, boolean, index, pgSchema, primaryKey, text } from "drizzle-orm/pg-core";
 
 // Esquema propio del módulo (dueño: Kenned). Solo este módulo lee y escribe aquí.
 export const auditoriaSchema = pgSchema("auditoria");
@@ -96,4 +96,21 @@ export const solicitudesDerechos = auditoriaSchema.table(
     resolucion: text("resolucion"), // nota del auditor, sin datos personales
   },
   (t) => [index("solicitudes_titular_idx").on(t.titularRef)],
+);
+
+// Seguimiento correctivo de la conciliación: cada diferencia crítica que invalida una
+// matrícula abre como máximo un ticket de anulación (excepción de Carlos, 2 supervisores).
+// La clave compuesta impide abrir dos tickets por la misma diferencia (doble clic, dos
+// auditores a la vez). excepcion_id queda null mientras se crea el ticket.
+export const anulacionesConciliacion = auditoriaSchema.table(
+  "anulaciones_conciliacion",
+  {
+    tramiteId: text("tramite_id").notNull(),
+    tipoDiferencia: text("tipo_diferencia").notNull(),
+    fecha: text("fecha").notNull(), // día conciliado en que se detectó
+    excepcionId: text("excepcion_id"),
+    abiertaPor: text("abierta_por").notNull(),
+    abiertaEn: text("abierta_en").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.tramiteId, t.tipoDiferencia] })],
 );

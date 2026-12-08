@@ -1,17 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Scale } from "lucide-react";
+import { FileX2, Scale } from "lucide-react";
 import { Aviso } from "@/components/app/Aviso";
-import { Boton } from "@/components/app/Boton";
+import { Boton, BotonEnlace } from "@/components/app/Boton";
 import { Campo, Casilla } from "@/components/app/Campo";
 import { Insignia } from "@/components/app/Insignia";
+import { useNotificar } from "@/components/app/Notificaciones";
 import { AvisoError, Cargando, Tarjeta } from "@/components/app/Pagina";
 import { aErrorApi, type ErrorApi } from "@/lib/api";
 import { pedir } from "@/lib/api/cliente";
-import type { Conciliacion as Resultado, TipoDiferencia } from "./tipos";
+import type { Conciliacion as Resultado, Diferencia, TipoDiferencia } from "./tipos";
 
 const DEMO = Boolean(process.env.NEXT_PUBLIC_DEMO_FECHA);
+
+// Las que dejan una matrícula sin sustento (mismo criterio que lib/conciliacion/anulacion.ts).
+const ANULABLES = new Set<TipoDiferencia>(["atencion_sin_turno_valido", "matricula_sin_rtv_aprobada", "matricula_sin_pago"]);
+const clave = (d: Diferencia) => `${d.tipo}:${d.tramiteId}`;
 
 const TIPO: Record<TipoDiferencia, string> = {
   atencion_sin_turno_valido: "Atención sin turno válido",
@@ -29,6 +34,32 @@ export function Conciliacion({ fechaInicial }: { fechaInicial: string }) {
   const [c, setC] = useState<Resultado | null>(null);
   const [error, setError] = useState<ErrorApi | null>(null);
   const [cargando, setCargando] = useState(true);
+  const [abriendo, setAbriendo] = useState<string | null>(null);
+  const notificar = useNotificar();
+
+  // Abre el ticket de anulación (excepción con doble aprobación). El servidor vuelve a
+  // conciliar el día, así que solo prospera si la diferencia existe de verdad.
+  const abrirAnulacion = async (d: Diferencia) => {
+    if (!c || !d.tramiteId) return;
+    setAbriendo(clave(d));
+    try {
+      const r = await pedir<{ excepcionId: string; yaExistia: boolean }>("POST", "/api/auditoria/conciliacion/anulacion", {
+        fecha: c.fecha,
+        tramiteId: d.tramiteId,
+        tipo: d.tipo,
+      });
+      setC({ ...c, anulaciones: { ...c.anulaciones, [clave(d)]: r.excepcionId } });
+      notificar(
+        r.yaExistia ? "Esa diferencia ya tenía un ticket de anulación." : "Ticket de anulación abierto: dos supervisores deben aprobarlo en 24 horas.",
+        r.yaExistia ? "info" : "exito",
+        { etiqueta: "Ver excepciones", href: "/staff/excepciones" },
+      );
+    } catch (e) {
+      notificar(aErrorApi(e).message, "error");
+    } finally {
+      setAbriendo(null);
+    }
+  };
 
   const cargar = useCallback(async (f: string, sim: boolean) => {
     setCargando(true);
@@ -129,6 +160,23 @@ export function Conciliacion({ fechaInicial }: { fechaInicial: string }) {
                       {d.tramiteId && <> · trámite <span className="font-mono">{d.tramiteId}</span></>}
                       {d.sedeId && <> · sede {d.sedeId}</>}
                     </p>
+                    {c.origen === "puertos" && d.tramiteId && ANULABLES.has(d.tipo) && (
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        {c.anulaciones?.[clave(d)] ? (
+                          <>
+                            <Insignia tono="info">Anulación en trámite</Insignia>
+                            <BotonEnlace href="/staff/excepciones" variante="fantasma">
+                              Ver excepción
+                            </BotonEnlace>
+                          </>
+                        ) : (
+                          <Boton variante="peligro" cargando={abriendo === clave(d)} onClick={() => void abrirAnulacion(d)}>
+                            <FileX2 aria-hidden />
+                            Abrir anulación
+                          </Boton>
+                        )}
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>
