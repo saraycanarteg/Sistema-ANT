@@ -9,5 +9,5 @@ import { evaluarIntento } from "./motor";
 export const antifraude: PuertoAntifraude = conectar(
   "antifraude",
   { evaluar: evaluarIntento },
-  { timeoutMs: 2000, siNoResponde: { evaluar: async () => ({ permitido: true }) } },
+  { timeoutMs: 2000, siNoResponde: { evaluar: () => Promise.resolve({ permitido: true }) } },
 );

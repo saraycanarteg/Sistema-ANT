@@ -30,7 +30,8 @@ export function serializar(v: unknown): unknown {
   return { [PETICION]: cabeceras };
 }
 
+// La URL solo cumple el requisito de Request: nunca se pide (.invalid no resuelve).
 export function deserializar(v: unknown): unknown {
   if (!v || typeof v !== "object" || !(PETICION in v)) return v;
-  return new Request("http://interno/", { headers: (v as Record<string, Record<string, string>>)[PETICION] });
+  return new Request("https://interno.invalid/", { headers: (v as Record<string, Record<string, string>>)[PETICION] });
 }

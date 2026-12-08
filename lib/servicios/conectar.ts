@@ -31,7 +31,10 @@ const cortes = new Map<NombreServicio, { fallos: number; abiertoHasta: number }>
 
 function corteDe(s: NombreServicio) {
   let c = cortes.get(s);
-  if (!c) cortes.set(s, (c = { fallos: 0, abiertoHasta: 0 }));
+  if (!c) {
+    c = { fallos: 0, abiertoHasta: 0 };
+    cortes.set(s, c);
+  }
   return c;
 }
 

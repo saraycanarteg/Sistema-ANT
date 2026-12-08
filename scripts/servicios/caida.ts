@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { CLAVE_PERSONAL_DEMO, OTP_DEMO } from "@/lib/contracts/seed";
 
 // Prueba de aislamiento con servicios separados (pnpm servicios). Apaga un servicio a la vez
@@ -44,8 +45,28 @@ async function ingresar(cuerpoOtp: Record<string, string>, identificador: string
   return (res.headers.get("set-cookie") ?? "").split(";")[0];
 }
 
+// Docker desde su ruta de instalación, no desde el PATH (que cualquiera podría anteponer).
+// DOCKER_BIN permite indicar otra ruta.
+const DOCKER = [
+  process.env.DOCKER_BIN,
+  String.raw`C:\Program Files\Docker\Docker\resources\bin\docker.exe`,
+  "/usr/local/bin/docker",
+  "/usr/bin/docker",
+].find((ruta) => ruta && existsSync(ruta));
+
 function compose(...args: string[]) {
-  execFileSync("docker", ["compose", "--profile", "servicios", ...args], { stdio: "ignore" });
+  if (!DOCKER) throw new Error("No se encontró docker: define DOCKER_BIN con su ruta completa");
+  execFileSync(DOCKER, ["compose", "--profile", "servicios", ...args], { stdio: "ignore" });
+}
+
+const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// Repite consultar() cada segundo hasta que listo() se cumpla o se acaben los intentos.
+async function reintentar<T>(consultar: () => Promise<T>, listo: (v: T) => boolean, intentos: number): Promise<T> {
+  const valor = await consultar();
+  if (listo(valor) || intentos <= 1) return valor;
+  await pausa(1000);
+  return reintentar(consultar, listo, intentos - 1);
 }
 
 async function salud(): Promise<Record<string, string>> {
@@ -54,11 +75,8 @@ async function salud(): Promise<Record<string, string>> {
 }
 
 async function esperar(servicio: string, estado: "arriba" | "caido") {
-  for (let i = 0; i < 60; i++) {
-    if ((await salud())[servicio] === estado) return;
-    await new Promise((r) => setTimeout(r, 1000));
-  }
-  throw new Error(`${servicio} no quedó ${estado} en 60 s`);
+  const final = await reintentar(salud, (s) => s[servicio] === estado, 60);
+  if (final[servicio] !== estado) throw new Error(`${servicio} no quedó ${estado} en 60 s`);
 }
 
 async function conServicioCaido(servicio: string, prueba: () => Promise<void>) {
@@ -115,13 +133,12 @@ async function main() {
   });
 
   // Los eventos del ingreso de rtv1 esperaban en la cola de identidad: llegan al volver.
-  let verificacion: Respuesta = { status: 0, json: null };
   // Hasta 30 s: el cortacircuitos de identidad puede seguir abierto 10 s y la cola reintenta cada 5 s.
-  for (let i = 0; i < 30; i++) {
-    verificacion = await llamar("GET", "/api/auditoria/verificar", supervisor);
-    if ((verificacion.json?.total as number) >= eventosAntes + 2) break;
-    await new Promise((r) => setTimeout(r, 1000));
-  }
+  const verificacion = await reintentar(
+    () => llamar("GET", "/api/auditoria/verificar", supervisor),
+    (r) => (r.json?.total as number) >= eventosAntes + 2,
+    30,
+  );
   ok((verificacion.json?.total as number) >= eventosAntes + 2, "los eventos encolados llegaron a la bitácora");
   ok(verificacion.json?.integra === true, "la cadena de la bitácora sigue íntegra");
 
