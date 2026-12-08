@@ -427,16 +427,19 @@ export async function cerrarSesion(req: Request): Promise<void> {
   });
 }
 
+const CONTENCION_POR_DEFECTO: ContencionUsuarioInput = { accion: "revocar_sesiones" };
+
 export async function revocarSesionesDeUsuario(
   usuarioId: string,
   actorId: string,
-  input: ContencionUsuarioInput = { accion: "revocar_sesiones" },
+  input?: ContencionUsuarioInput,
 ): Promise<{ usuarioId: string; revocadas: number; activo: boolean }> {
+  const { accion, motivo } = input ?? CONTENCION_POR_DEFECTO;
   const [objetivo] = await db.select().from(usuarios).where(eq(usuarios.id, usuarioId)).limit(1);
   if (!objetivo) {
     throw new ErrorDominio("RECURSO_NO_ENCONTRADO", "Usuario no encontrado");
   }
-  if (input.accion === "suspender" && objetivo.id === actorId) {
+  if (accion === "suspender" && objetivo.id === actorId) {
     throw new ErrorDominio("AUTOAPROBACION_PROHIBIDA", "No puedes suspender tu propia cuenta");
   }
 
@@ -444,7 +447,7 @@ export async function revocarSesionesDeUsuario(
   let revocadas = 0;
   let activo = objetivo.activo;
 
-  if (input.accion === "reactivar") {
+  if (accion === "reactivar") {
     await db
       .update(usuarios)
       .set({ activo: true, intentosClaveFallidos: 0, bloqueadoHasta: null })
@@ -458,20 +461,20 @@ export async function revocarSesionesDeUsuario(
       .returning({ id: sesiones.id });
     revocadas = cerradas.length;
 
-    if (input.accion === "suspender") {
+    if (accion === "suspender") {
       await db.update(usuarios).set({ activo: false }).where(eq(usuarios.id, objetivo.id));
       activo = false;
     }
   }
 
   await audit.emit({
-    tipo: `auth.${input.accion}`,
+    tipo: `auth.${accion}`,
     actor: actorId,
     datos: {
       usuarioObjetivo: objetivo.id,
       revocadas,
       activo,
-      conMotivo: Boolean(input.motivo),
+      conMotivo: Boolean(motivo),
     },
   });
 

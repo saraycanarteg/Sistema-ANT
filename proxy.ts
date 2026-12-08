@@ -103,54 +103,62 @@ function inicioDePersonal(roles: readonly Rol[]): string {
   return rolPersonal ? INICIO_POR_ROL[rolPersonal] : "/staff/ingresar";
 }
 
+async function manejarRutaApi(req: NextRequest, pathname: string) {
+  if (esRutaApiPublica(pathname, req.method)) {
+    return NextResponse.next();
+  }
+  const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+  const payload = await verificarSesionToken(token);
+  if (!payload) {
+    return apiError("NO_AUTENTICADO", "Debes iniciar sesión para continuar");
+  }
+
+  const rolesPermitidos = rolesRequeridosParaApi(pathname, req.method);
+  if (!rolesPermitidos) {
+    return NextResponse.next();
+  }
+
+  const tieneRol = payload.roles.some((rol) => rolesPermitidos.includes(rol));
+  const soloPersonal = !rolesPermitidos.includes("ciudadano");
+  if (!tieneRol || (soloPersonal && !payload.mfa)) {
+    return apiError("ACCESO_DENEGADO", "No tienes permisos para realizar esta acción");
+  }
+  return NextResponse.next();
+}
+
+async function manejarRutaStaff(req: NextRequest, pathname: string) {
+  const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+  const payload = await verificarSesionToken(token);
+  const esPersonal =
+    payload !== null &&
+    payload.mfa &&
+    payload.roles.some((rol) => ROLES_PERSONAL.has(rol));
+
+  if (!esPersonal) {
+    const loginUrl = new URL("/staff/ingresar", req.url);
+    loginUrl.searchParams.set("next", pathname);
+    return NextResponse.redirect(loginUrl);
+  }
+
+  const rolesPermitidos = rolesRequeridosParaStaff(pathname);
+  if (rolesPermitidos && !payload.roles.some((r) => rolesPermitidos.includes(r))) {
+    return NextResponse.redirect(new URL(inicioDePersonal(payload.roles), req.url));
+  }
+  return NextResponse.next();
+}
+
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   if (pathname === "/staff/ingresar" || pathname.startsWith("/staff/ingresar/")) {
     return NextResponse.next();
   }
-
   if (pathname.startsWith("/api/")) {
-    if (esRutaApiPublica(pathname, req.method)) {
-      return NextResponse.next();
-    }
-    const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
-    const payload = await verificarSesionToken(token);
-    if (!payload) {
-      return apiError("NO_AUTENTICADO", "Debes iniciar sesión para continuar");
-    }
-
-    const rolesPermitidos = rolesRequeridosParaApi(pathname, req.method);
-    if (rolesPermitidos) {
-      const tieneRol = payload.roles.some((rol) => rolesPermitidos.includes(rol));
-      const soloPersonal = !rolesPermitidos.includes("ciudadano");
-      if (!tieneRol || (soloPersonal && !payload.mfa)) {
-        return apiError("ACCESO_DENEGADO", "No tienes permisos para realizar esta acción");
-      }
-    }
-    return NextResponse.next();
+    return manejarRutaApi(req, pathname);
   }
-
   if (pathname === "/staff" || pathname.startsWith("/staff/")) {
-    const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
-    const payload = await verificarSesionToken(token);
-    const esPersonal =
-      payload !== null &&
-      payload.mfa &&
-      payload.roles.some((rol) => ROLES_PERSONAL.has(rol));
-
-    if (!esPersonal) {
-      const loginUrl = new URL("/staff/ingresar", req.url);
-      loginUrl.searchParams.set("next", pathname);
-      return NextResponse.redirect(loginUrl);
-    }
-
-    const rolesPermitidos = rolesRequeridosParaStaff(pathname);
-    if (rolesPermitidos && !payload.roles.some((r) => rolesPermitidos.includes(r))) {
-      return NextResponse.redirect(new URL(inicioDePersonal(payload.roles), req.url));
-    }
+    return manejarRutaStaff(req, pathname);
   }
-
   return NextResponse.next();
 }
 

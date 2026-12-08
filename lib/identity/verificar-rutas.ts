@@ -309,36 +309,34 @@ async function main() {
   assert.equal((reactRtv.json as { activo: boolean }).activo, true);
 
   // 9. P1.3: Antifraude activo en /api/auth/otp y en fallos de /api/auth/verify (429)
-  let ultimoEstadoOtp = 0;
-  for (let i = 0; i < 6; i++) {
-    const res = await fetch(`${BASE_URL}/api/auth/otp`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-forwarded-for": "198.51.100.99",
-      },
-      body: JSON.stringify({ usuario: "usuario-inexistente", clave: "clave-invalida" }),
-    });
-    ultimoEstadoOtp = res.status;
-  }
-  assert.equal(ultimoEstadoOtp, 429, `El 6.º OTP desde la misma IP debe devolver 429 (dio ${ultimoEstadoOtp})`);
+  const enviarRafaga = (ruta: string, ip: string, cuerpo: Record<string, string>) =>
+    Promise.all(
+      Array.from({ length: 6 }, async () => {
+        const res = await fetch(`${BASE_URL}${ruta}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-forwarded-for": ip },
+          body: JSON.stringify(cuerpo),
+        });
+        return res.status;
+      }),
+    );
 
-  let ultimoEstadoVerify = 0;
-  for (let i = 0; i < 6; i++) {
-    const res = await fetch(`${BASE_URL}/api/auth/verify`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-forwarded-for": "198.51.100.98",
-      },
-      body: JSON.stringify({ identificador: "usuario-inexistente", codigo: "000000" }),
-    });
-    ultimoEstadoVerify = res.status;
-  }
-  assert.equal(
-    ultimoEstadoVerify,
-    429,
-    `El 6.º /api/auth/verify fallido desde la misma IP debe devolver 429 (dio ${ultimoEstadoVerify})`,
+  const estadosOtp = await enviarRafaga("/api/auth/otp", "198.51.100.99", {
+    usuario: "usuario-inexistente",
+    clave: "clave-invalida",
+  });
+  assert.ok(
+    estadosOtp.includes(429),
+    `Una ráfaga de 6 OTP desde la misma IP debe devolver 429 (dio ${estadosOtp.join(", ")})`,
+  );
+
+  const estadosVerify = await enviarRafaga("/api/auth/verify", "198.51.100.98", {
+    identificador: "usuario-inexistente",
+    codigo: "000000",
+  });
+  assert.ok(
+    estadosVerify.includes(429),
+    `Una ráfaga de 6 /api/auth/verify fallidos desde la misma IP debe devolver 429 (dio ${estadosVerify.join(", ")})`,
   );
 
   console.log(
