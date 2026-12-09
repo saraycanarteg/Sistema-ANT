@@ -41,6 +41,8 @@ Investigación, SRS y casos de abuso (MA-01…MA-09): repo `ant-sistema`.
     `@/lib/servicios`. Así el mismo código corre como monolito (`pnpm dev`) o con un contenedor por
     servicio (`pnpm servicios`). Nunca llames a otro módulo por HTTP a mano ni compartas estado en
     memoria entre módulos: con servicios separados viven en procesos distintos.
+12. **Base de datos:** la app entra con un rol sin DDL (`ant_app`, o `svc_<servicio>` con solo sus
+    esquemas). Migraciones, SQL y seed usan `DATABASE_ADMIN_URL`; nunca la uses desde la app.
 
 ## Diseño de pantallas
 

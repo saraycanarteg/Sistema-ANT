@@ -8,14 +8,88 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # El token por defecto del repo es de solo lectura; upload-sarif necesita escribir alertas
+    # de Code Scanning (y leer la ejecución). Nada más.
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: Generate ephemeral secrets
+        run: |
+          {
+            pg="$(openssl rand -hex 24)"
+            app="$(openssl rand -hex 24)"
+            echo "POSTGRES_PASSWORD=$pg"
+            echo "DB_PASSWORD_APP=$app"
+            for s in IDENTIDAD RTV TURNOS PAGOS TRAMITES AUDITORIA; do
+              echo "DB_PASSWORD_$s=$(openssl rand -hex 24)"
+            done
+            echo "DATABASE_ADMIN_URL=postgres://ant:$pg@localhost:5434/ant"
+            echo "DATABASE_URL=postgres://ant_app:$app@localhost:5434/ant"
+            echo "SERVICIO_TOKEN=$(openssl rand -hex 32)"
+            echo "SESSION_SECRET=$(openssl rand -hex 32)"
+            echo "QR_SECRET=$(openssl rand -hex 32)"
+            echo "VAULT_KEY=$(openssl rand -base64 32)"
+          } > secretos.env
+          while IFS='=' read -r _ v; do echo "::add-mask::$v"; done < secretos.env
+          cat secretos.env >> "$GITHUB_ENV" && rm secretos.env
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: pnpm
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --audit-level=high
       - run: pnpm lint
       - run: pnpm typecheck
+      - name: Start PostgreSQL
+        run: docker compose up -d --wait db
+      - name: Apply schemas and SQL
+        run: pnpm db:push
+      - name: Verify least-privilege roles
+        run: pnpm db:roles:verificar
+      - name: Seed database
+        run: pnpm db:seed
+      - name: Run tests
+        env:
+          # Misma fecha de demo que la app (docker-compose.yml) para que las suites cuadren con el seed.
+          DEMO_FECHA: "2026-06-15"
+        run: pnpm test
+      - name: Start application
+        env:
+          TRUSTED_PROXY: "1"
+        run: docker compose --profile app up -d --build --wait app
+      - name: Check route authorization
+        run: node --import tsx --import ./.github/ci/ip-por-peticion.ts lib/identity/verificar-rutas.ts
+      - name: Verify audit chain externally
+        run: |
+          node --import tsx .github/ci/exportar-bitacora.ts bitacora.json
+          node lib/audit/verificador-externo.mjs bitacora.json
+          rm bitacora.json
+      - name: Generate SBOM
+        run: pnpm run sbom
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cyclonedx-sbom
+          path: sbom.json
+      - name: Trivy filesystem scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: sarif
+          output: trivy-results.sarif
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        if: always()
+        with:
+          sarif_file: trivy-results.sarif
       - run: pnpm build

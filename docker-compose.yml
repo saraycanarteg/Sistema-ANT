@@ -2,14 +2,19 @@
 # - sin perfil: solo PostgreSQL (pnpm db:up / db:reset) para trabajar con pnpm dev.
 # - app: todo en un contenedor, como el monolito (pnpm demo).
 # - servicios: un contenedor por módulo detrás de un gateway (pnpm servicios). Si uno se cae,
-#   el gateway responde 503 en sus rutas y los demás siguen atendiendo.
+#   el gateway responde 503 en sus rutas y los demás siguen atendiendo. Cada servicio entra
+#   a la base con su propio rol (svc_<servicio>) y solo ve sus esquemas.
 
+# Secretos: salen del .env (fuera de Git; copia .env.example). Si falta uno, compose se
+# detiene con el nombre de la variable. Las claves de la base van sin símbolos (son URL).
+# SESSION_SECRET va en todos (proxy.ts revisa la sesión en cada contenedor); QR_SECRET solo
+# en turnos y VAULT_KEY solo en auditoria, que son los únicos que firman QR o cifran datos.
 x-entorno: &entorno
-  DATABASE_URL: postgres://ant:ant@db:5432/ant
-  SESSION_SECRET: demo-session-secret-cambiar-0000000000
-  QR_SECRET: demo-qr-secret-cambiar-00000000000000
-  VAULT_KEY: ZGVtby12YXVsdC1rZXktMzItYnl0ZXMtLTAwMDAwMDA=
-  DEMO_FECHA: "2026-06-15"
+  SESSION_SECRET: ${SESSION_SECRET:?falta en .env (ver .env.example)}
+  # Fecha fija solo para la demo; con ANT_ENTORNO=produccion, hoy() la rechaza.
+  DEMO_FECHA: ${DEMO_FECHA:-2026-06-15}
+  ANT_ENTORNO: ${ANT_ENTORNO:-demo}
+  TRUSTED_PROXY: ${TRUSTED_PROXY:-0}
   MODO_INTEGRACION: legado
   TZ: America/Guayaquil
 
@@ -31,18 +36,19 @@ x-servicio: &servicio
 
 x-entorno-servicio: &entorno-servicio
   <<: *entorno
-  SERVICIO_TOKEN: demo-servicio-token-cambiar-0000000000
+  SERVICIO_TOKEN: ${SERVICIO_TOKEN:?falta en .env (ver .env.example)}
 
 services:
   db:
     image: postgres:17
     environment:
       POSTGRES_USER: ant
-      POSTGRES_PASSWORD: ant
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta en .env (ver .env.example)}
       POSTGRES_DB: ant
       TZ: America/Guayaquil
+    # Solo desde esta máquina (pnpm dev, db:push); los contenedores entran por la red interna.
     ports:
-      - "${PUERTO_DB:-5434}:5432"
+      - "127.0.0.1:${PUERTO_DB:-5434}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -53,9 +59,17 @@ services:
 
   app:
     profiles: ["app"]
-    build: .
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_DEMO_FECHA: ${DEMO_FECHA:-2026-06-15}
     image: sistema-ant-app:local
-    environment: *entorno
+    environment:
+      <<: *entorno
+      QR_SECRET: ${QR_SECRET:?falta en .env (ver .env.example)}
+      VAULT_KEY: ${VAULT_KEY:?falta en .env (ver .env.example)}
+      # Rol sin DDL con todos los esquemas (scripts/db/roles.ts), nunca el dueño "ant".
+      DATABASE_URL: postgres://ant_app:${DB_PASSWORD_APP:?falta en .env (ver .env.example)}@db:5432/ant
     ports:
       - "${PUERTO_WEB:-3000}:3000"
     depends_on:
@@ -71,9 +85,13 @@ services:
     ports:
       - "${PUERTO_WEB:-3000}:80"
 
+  # Sin DATABASE_URL: web solo sirve páginas y llama a los demás servicios.
   web:
     <<: *servicio
-    build: .
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_DEMO_FECHA: ${DEMO_FECHA:-2026-06-15}
     environment:
       <<: *entorno-servicio
       SERVICIO: web
@@ -83,36 +101,44 @@ services:
     environment:
       <<: *entorno-servicio
       SERVICIO: identidad
+      DATABASE_URL: postgres://svc_identidad:${DB_PASSWORD_IDENTIDAD:?falta en .env (ver .env.example)}@db:5432/ant
 
   rtv:
     <<: *servicio
     environment:
       <<: *entorno-servicio
       SERVICIO: rtv
+      DATABASE_URL: postgres://svc_rtv:${DB_PASSWORD_RTV:?falta en .env (ver .env.example)}@db:5432/ant
 
   turnos:
     <<: *servicio
     environment:
       <<: *entorno-servicio
       SERVICIO: turnos
+      QR_SECRET: ${QR_SECRET:?falta en .env (ver .env.example)}
+      DATABASE_URL: postgres://svc_turnos:${DB_PASSWORD_TURNOS:?falta en .env (ver .env.example)}@db:5432/ant
 
   pagos:
     <<: *servicio
     environment:
       <<: *entorno-servicio
       SERVICIO: pagos
+      DATABASE_URL: postgres://svc_pagos:${DB_PASSWORD_PAGOS:?falta en .env (ver .env.example)}@db:5432/ant
 
   tramites:
     <<: *servicio
     environment:
       <<: *entorno-servicio
       SERVICIO: tramites
+      DATABASE_URL: postgres://svc_tramites:${DB_PASSWORD_TRAMITES:?falta en .env (ver .env.example)}@db:5432/ant
 
   auditoria:
     <<: *servicio
     environment:
       <<: *entorno-servicio
       SERVICIO: auditoria
+      VAULT_KEY: ${VAULT_KEY:?falta en .env (ver .env.example)}
+      DATABASE_URL: postgres://svc_auditoria:${DB_PASSWORD_AUDITORIA:?falta en .env (ver .env.example)}@db:5432/ant
 
 volumes:
   pgdata:

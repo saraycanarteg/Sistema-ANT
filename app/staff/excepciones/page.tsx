@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   CheckCircle2,
+  ClipboardCheck,
   Clock,
   FileWarning,
   PlusCircle,
@@ -13,6 +14,7 @@ import {
 import { Aviso } from "@/components/app/Aviso";
 import { Boton } from "@/components/app/Boton";
 import { AreaTexto, Campo, Selector } from "@/components/app/Campo";
+import { Dialogo } from "@/components/app/Dialogo";
 import { Insignia } from "@/components/app/Insignia";
 import { useNotificar } from "@/components/app/Notificaciones";
 import {
@@ -30,8 +32,14 @@ import { aErrorApi, type ErrorApi, pedir } from "@/lib/api/cliente";
 import { useCarga } from "@/lib/api/useCarga";
 import { type Excepcion, TIPOS_EXCEPCION, type TipoExcepcion } from "@/lib/contracts";
 
+interface ExcepcionItem extends Excepcion {
+  revisadaPor?: string | null;
+  revisadaEn?: string | null;
+  observacionAuditoria?: string | null;
+}
+
 interface ListaExcepcionesResponse {
-  items: Excepcion[];
+  items: ExcepcionItem[];
 }
 
 const ETIQUETA_TIPO: Record<TipoExcepcion, string> = {
@@ -61,9 +69,14 @@ export default function StaffExcepcionesPage() {
   const [motivo, setMotivo] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [procesandoId, setProcesandoId] = useState<string | null>(null);
+  const [revisandoItem, setRevisandoItem] = useState<ExcepcionItem | null>(null);
+  const [observacion, setObservacion] = useState("");
+  const [enviandoRevision, setEnviandoRevision] = useState(false);
 
   const esSupervisor = tieneRol("supervisor");
+  const esAuditor = tieneRol("auditor");
   const puedeSolicitar = tieneRol("ventanilla", "supervisor");
+  const mostrarColumnaAccion = esSupervisor || esAuditor;
   const items = datos?.items ?? [];
 
   const pendientes = items.filter((i) => i.estado === "pendiente").length;
@@ -155,6 +168,86 @@ export default function StaffExcepcionesPage() {
     }
   }
 
+  async function handleRegistrarRevision(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!revisandoItem) return;
+    setErrorAccion(null);
+    setEnviandoRevision(true);
+    try {
+      await pedir<ExcepcionItem>(
+        "POST",
+        `/api/excepciones/${encodeURIComponent(revisandoItem.id)}/revisar`,
+        { observacion: observacion.trim() },
+      );
+      notificar(`Revisión de auditoría registrada en ticket ${revisandoItem.id.slice(0, 8)}.`);
+      setRevisandoItem(null);
+      setObservacion("");
+      await recargar();
+    } catch (err) {
+      setErrorAccion(aErrorApi(err));
+    } finally {
+      setEnviandoRevision(false);
+    }
+  }
+
+  function renderEstadoAuditoria(item: ExcepcionItem) {
+    if (item.revisadaPor) {
+      return (
+        <div className="space-y-0.5">
+          <Insignia tono="exito">Revisada</Insignia>
+          <div className="font-mono text-[11px] text-texto-suave">{item.revisadaPor}</div>
+        </div>
+      );
+    }
+    if (item.estado === "aprobada") {
+      return <Insignia tono="aviso">Pendiente</Insignia>;
+    }
+    return <span className="text-texto-suave">—</span>;
+  }
+
+  function renderAccionFila(item: ExcepcionItem, ocupado: boolean) {
+    if (esSupervisor && item.estado === "pendiente") {
+      return (
+        <div className="flex justify-end gap-1.5">
+          <Boton
+            variante="primario"
+            onClick={() => void handleResolver(item.id, "aprobar")}
+            cargando={ocupado}
+            className="min-h-8 px-2.5 py-1 text-xs"
+          >
+            <CheckCircle2 />
+            Aprobar
+          </Boton>
+          <Boton
+            variante="peligro"
+            onClick={() => void handleResolver(item.id, "rechazar")}
+            cargando={ocupado}
+            className="min-h-8 px-2.5 py-1 text-xs"
+          >
+            <XCircle />
+            Rechazar
+          </Boton>
+        </div>
+      );
+    }
+    if (esAuditor && item.estado === "aprobada" && !item.revisadaPor) {
+      return (
+        <Boton
+          variante="contorno"
+          onClick={() => {
+            setObservacion("");
+            setRevisandoItem(item);
+          }}
+          className="min-h-8 px-2.5 py-1 text-xs"
+        >
+          <ClipboardCheck />
+          Revisar (24 h)
+        </Boton>
+      );
+    }
+    return <span className="text-xs text-texto-suave">—</span>;
+  }
+
   const errorMostrar = errorAccion ?? error;
 
   return (
@@ -203,9 +296,10 @@ export default function StaffExcepcionesPage() {
                     <th className="px-3 py-2.5">Solicitante</th>
                     <th className="px-3 py-2.5">Firmas</th>
                     <th className="px-3 py-2.5">Estado</th>
+                    <th className="px-3 py-2.5">Auditoría 24 h</th>
                     <th className="px-3 py-2.5">Vence</th>
-                    {esSupervisor && (
-                      <th className="py-2.5 pr-5 pl-3 text-right md:pr-6">Decisión</th>
+                    {mostrarColumnaAccion && (
+                      <th className="py-2.5 pr-5 pl-3 text-right md:pr-6">Acción</th>
                     )}
                   </tr>
                 </thead>
@@ -245,35 +339,13 @@ export default function StaffExcepcionesPage() {
                         <td className="px-3 py-3">
                           <Insignia tono={est.tono}>{est.texto}</Insignia>
                         </td>
+                        <td className="px-3 py-3 text-xs">{renderEstadoAuditoria(item)}</td>
                         <td className="px-3 py-3 text-xs whitespace-nowrap text-texto-suave">
                           {formatoFecha(item.venceEn, true)}
                         </td>
-                        {esSupervisor && (
+                        {mostrarColumnaAccion && (
                           <td className="py-3 pr-5 pl-3 text-right md:pr-6">
-                            {item.estado === "pendiente" ? (
-                              <div className="flex justify-end gap-1.5">
-                                <Boton
-                                  variante="primario"
-                                  onClick={() => void handleResolver(item.id, "aprobar")}
-                                  cargando={ocupado}
-                                  className="min-h-8 px-2.5 py-1 text-xs"
-                                >
-                                  <CheckCircle2 />
-                                  Aprobar
-                                </Boton>
-                                <Boton
-                                  variante="peligro"
-                                  onClick={() => void handleResolver(item.id, "rechazar")}
-                                  cargando={ocupado}
-                                  className="min-h-8 px-2.5 py-1 text-xs"
-                                >
-                                  <XCircle />
-                                  Rechazar
-                                </Boton>
-                              </div>
-                            ) : (
-                              <span className="text-xs text-texto-suave">—</span>
-                            )}
+                            {renderAccionFila(item, ocupado)}
                           </td>
                         )}
                       </tr>
@@ -326,18 +398,58 @@ export default function StaffExcepcionesPage() {
               </form>
             ) : (
               <Aviso tono="info" titulo="Vista de auditoría">
-                El rol auditor consulta todos los tickets en solo lectura y no crea ni aprueba
-                excepciones.
+                El rol auditor no crea ni aprueba excepciones; registra la revisión posterior
+                obligatoria (≤ 24 h) sobre cada excepción aprobada (2/2).
               </Aviso>
             )}
           </Tarjeta>
 
           <Aviso tono="aviso" titulo="Regla contra autoaprobación">
             Quien crea el ticket no puede aprobarlo. Se requieren firmas de{" "}
-            <strong className="text-texto">dos supervisores distintos</strong> antes de 24 horas.
+            <strong className="text-texto">dos supervisores distintos</strong> antes de 24 horas y
+            revisión posterior de un <strong className="text-texto">auditor</strong> independiente.
           </Aviso>
         </aside>
       </div>
+
+      <Dialogo
+        abierto={revisandoItem !== null}
+        titulo="Registrar revisión de auditoría (≤ 24 h)"
+        alCerrar={() => setRevisandoItem(null)}
+      >
+        <form onSubmit={handleRegistrarRevision} className="space-y-4">
+          <p className="text-sm text-texto-suave">
+            Ticket{" "}
+            <span className="font-mono font-medium text-texto">
+              {revisandoItem?.id.slice(0, 8)}
+            </span>{" "}
+            — quedará constancia inmutable en la bitácora de auditoría.
+          </p>
+          <AreaTexto
+            etiqueta="Observación de auditoría"
+            ayuda="Mínimo 5 caracteres."
+            value={observacion}
+            onChange={(e) => setObservacion(e.target.value)}
+            placeholder="Verificado respaldo documental, firmas de dos supervisores y ausencia de conflicto de interés…"
+            minLength={5}
+            obligatorio
+          />
+          <div className="flex justify-end gap-2">
+            <Boton
+              type="button"
+              variante="contorno"
+              onClick={() => setRevisandoItem(null)}
+              disabled={enviandoRevision}
+            >
+              Cancelar
+            </Boton>
+            <Boton type="submit" variante="primario" cargando={enviandoRevision}>
+              <ClipboardCheck />
+              Confirmar revisión
+            </Boton>
+          </div>
+        </form>
+      </Dialogo>
     </div>
   );
 }
