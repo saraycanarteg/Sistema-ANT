@@ -52,6 +52,9 @@ jobs:
       - name: Seed database
         run: pnpm db:seed
       - name: Run tests
+        env:
+          # Misma fecha de demo que la app (docker-compose.yml) para que las suites cuadren con el seed.
+          DEMO_FECHA: "2026-06-15"
         run: pnpm test
       - name: Start application
         env:
@@ -59,6 +62,11 @@ jobs:
         run: docker compose --profile app up -d --build --wait app
       - name: Check route authorization
         run: node --import tsx --import ./.github/ci/ip-por-peticion.ts lib/identity/verificar-rutas.ts
+      - name: Verify audit chain externally
+        run: |
+          node --import tsx .github/ci/exportar-bitacora.ts bitacora.json
+          node lib/audit/verificador-externo.mjs bitacora.json
+          rm bitacora.json
       - name: Generate SBOM
         run: pnpm run sbom
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

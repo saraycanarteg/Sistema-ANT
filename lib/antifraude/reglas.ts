@@ -22,7 +22,9 @@ export const REGLAS: Regla[] = [
 
 export const NOMBRE_ACCION: Record<AccionVigilada, string> = {
   otp: "solicitudes de OTP",
+  verificacion_otp: "verificaciones de OTP",
   reserva: "reservas",
   pago: "pagos",
   consulta_historica: "consultas históricas",
+  solicitud_privacidad: "solicitudes de derechos LOPDP",
 };
