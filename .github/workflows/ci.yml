@@ -39,7 +39,7 @@ jobs:
         env:
           SESSION_SECRET: ci-session-secret-at-least-32-bytes-long
           QR_SECRET: ci-qr-secret-at-least-32-bytes-long
-          VAULT_KEY: Y2ktdmF1bHQta2V5LTMyLWJ5dGVz
+          VAULT_KEY: WjkSI3zE2r1OViTH1SDoo3W4na+AUMtmE8qqbZh/+1Q=
         run: docker compose --profile app up -d --build --wait app
       - name: Check route authorization
         run: pnpm test:rutas
