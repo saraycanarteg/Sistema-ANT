@@ -115,6 +115,7 @@ async function main() {
   // 4. Todas las APIs de personal/protegidas devuelven 401 sin sesión
   const apisProtegidas: [string, string][] = [
     ["GET", "/api/auth/me"],
+    ["POST", "/api/auth/clave"],
     ["GET", "/api/auth/usuarios"],
     ["POST", "/api/auth/usuarios/p-rtv1/revocar"],
     ["POST", "/api/rtv/checkin"],
@@ -161,6 +162,7 @@ async function main() {
     ["POST", "/api/auth/usuarios/p-rtv1/revocar", cCiudadano],
     ["POST", "/api/auth/usuarios/p-rtv1/revocar", cRtv],
     ["POST", "/api/auth/usuarios/p-rtv1/revocar", cAuditor],
+    ["POST", "/api/auth/clave", cCiudadano, { claveActual: "x", claveNueva: "y" }],
     ["POST", "/api/excepciones/e1/revisar", cCiudadano, { observacion: "Intento no autorizado" }],
     ["POST", "/api/excepciones/e1/revisar", cSup1, { observacion: "Intento de supervisor" }],
     ["POST", "/api/excepciones/e1/revisar", cVentanilla, { observacion: "Intento de ventanilla" }],
@@ -312,6 +314,30 @@ async function main() {
   });
   assert.equal(reactRtv.status, 200);
   assert.equal((reactRtv.json as { activo: boolean }).activo, true);
+  assert.equal(
+    (reactRtv.json as { debeCambiarClave?: boolean }).debeCambiarClave,
+    true,
+    "Reactivar una cuenta de personal debe exigir el cambio de clave",
+  );
+
+  // 8b. P0.3: cambio de clave del personal (la marca no bloquea en demo, pero la API sí valida)
+  const forzarCiudadano = await llamar("POST", "/api/auth/usuarios/c1/revocar", cSup1, {
+    accion: "forzar_cambio_clave",
+  });
+  assert.equal(forzarCiudadano.status, 400, "Una cuenta sin contraseña no puede tener cambio forzado");
+
+  const cRtvNueva = await loginPersonal("rtv1", "198.51.100.21");
+  const claveActualMala = await llamar("POST", "/api/auth/clave", cRtvNueva, {
+    claveActual: "no-es-la-clave",
+    claveNueva: "Revision-Tecnica#2026",
+  });
+  assert.equal(claveActualMala.status, 400, "Con la contraseña actual incorrecta debe devolver 400");
+
+  const claveDebil = await llamar("POST", "/api/auth/clave", cRtvNueva, {
+    claveActual: CLAVE_PERSONAL_DEMO,
+    claveNueva: "demo12345",
+  });
+  assert.equal(claveDebil.status, 400, "Una contraseña que no cumple la política debe devolver 400");
 
   // 9. P1.3: Antifraude activo en /api/auth/otp y en fallos de /api/auth/verify (429)
   const enviarRafaga = (ruta: string, ip: string, cuerpo: Record<string, string>) =>
@@ -345,7 +371,7 @@ async function main() {
   );
 
   console.log(
-    `OK: ${paginasPersonal.length} páginas /staff, ${apisProtegidas.length} APIs sin sesión (401), ${casos403.length} pruebas RBAC (403), /interno (404), E10 + auditor 24 h, contención de usuario y antifraude OTP/verify (429) verificados.`,
+    `OK: ${paginasPersonal.length} páginas /staff, ${apisProtegidas.length} APIs sin sesión (401), ${casos403.length} pruebas RBAC (403), /interno (404), E10 + auditor 24 h, contención de usuario, cambio de clave y antifraude OTP/verify (429) verificados.`,
   );
 }
 

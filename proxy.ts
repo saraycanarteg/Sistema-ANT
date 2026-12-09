@@ -1,8 +1,12 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { apiError, type Rol } from "@/lib/contracts";
-import { SESSION_COOKIE_NAME, verificarSesionToken } from "@/lib/identity/jwt";
+import { MENSAJE_CAMBIO_CLAVE, SESSION_COOKIE_NAME, verificarSesionToken } from "@/lib/identity/jwt";
 
 const ROLES_PERSONAL: ReadonlySet<Rol> = new Set(["rtv", "ventanilla", "supervisor", "auditor"]);
+
+// Con el cambio de clave pendiente (claim "cc" del JWT) solo se puede consultar la sesión,
+// cambiar la clave o salir; las páginas /staff/* llevan al formulario de cambio.
+const RUTAS_API_CON_CAMBIO_CLAVE = new Set(["/api/auth/me", "/api/auth/clave"]);
 
 const INICIO_POR_ROL: Record<Rol, string> = {
   ciudadano: "/tramites",
@@ -48,6 +52,7 @@ interface ReglaApi {
 
 const REGLAS_API: readonly ReglaApi[] = [
   { match: (p) => p === "/api/auth/usuarios" || p.startsWith("/api/auth/usuarios/"), roles: ["supervisor"] },
+  { match: (p) => p === "/api/auth/clave", roles: ["rtv", "ventanilla", "supervisor", "auditor"] },
   { match: (p) => p === "/api/rtv/dia", roles: ["rtv", "supervisor", "auditor"] },
   { match: (p) => p.startsWith("/api/rtv/"), roles: ["rtv"] },
   { match: (p) => p.startsWith("/api/excepciones/") && p.endsWith("/aprobar"), roles: ["supervisor"] },
@@ -113,6 +118,9 @@ async function manejarRutaApi(req: NextRequest, pathname: string) {
   if (!payload) {
     return apiError("NO_AUTENTICADO", "Debes iniciar sesión para continuar");
   }
+  if (payload.cambioClave && !RUTAS_API_CON_CAMBIO_CLAVE.has(pathname)) {
+    return apiError("ACCESO_DENEGADO", MENSAJE_CAMBIO_CLAVE);
+  }
 
   const rolesPermitidos = rolesRequeridosParaApi(pathname, req.method);
   if (!rolesPermitidos) {
@@ -139,6 +147,12 @@ async function manejarRutaStaff(req: NextRequest, pathname: string) {
     const loginUrl = new URL("/staff/ingresar", req.url);
     loginUrl.searchParams.set("next", pathname);
     return NextResponse.redirect(loginUrl);
+  }
+  if (payload.cambioClave) {
+    const cambioUrl = new URL("/staff/ingresar", req.url);
+    cambioUrl.searchParams.set("cambiar-clave", "1");
+    cambioUrl.searchParams.set("next", pathname);
+    return NextResponse.redirect(cambioUrl);
   }
 
   const rolesPermitidos = rolesRequeridosParaStaff(pathname);

@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { antifraude } from "@/lib/antifraude";
@@ -11,12 +11,14 @@ import {
   type Sesion,
   type VerificarOtp,
 } from "@/lib/contracts";
-import { OTP_DEMO } from "@/lib/contracts/seed";
 import { db } from "@/lib/db";
-import { hashOtp, verificarClave, verificarHashHex } from "./crypto";
+import { modoDemo, obtenerCanalOtp } from "./canal-otp";
+import { incumplimientosClave } from "./clave";
+import { hashClave, hashOtp, verificarClave, verificarHashHex } from "./crypto";
 import {
   extraerCookieDeRequest,
   firmarSesionToken,
+  MENSAJE_CAMBIO_CLAVE,
   SESSION_COOKIE_NAME,
   SESSION_TTL_SECONDS,
   verificarSesionToken,
@@ -48,20 +50,23 @@ export type SolicitarOtpInput = z.infer<typeof SolicitarOtpSchema>;
 
 export const ContencionUsuarioSchema = z
   .object({
-    accion: z.enum(["revocar_sesiones", "suspender", "reactivar"]).default("revocar_sesiones"),
+    accion: z
+      .enum(["revocar_sesiones", "suspender", "reactivar", "forzar_cambio_clave"])
+      .default("revocar_sesiones"),
     motivo: z.string().trim().min(5).max(300).optional(),
   })
   .default({ accion: "revocar_sesiones" });
 export type ContencionUsuarioInput = z.infer<typeof ContencionUsuarioSchema>;
 
+export const CambiarClaveSchema = z.object({
+  claveActual: z.string().min(1, "Contraseña actual requerida").max(256),
+  claveNueva: z.string().min(1, "Contraseña nueva requerida").max(256),
+});
+export type CambiarClaveInput = z.infer<typeof CambiarClaveSchema>;
+
 function enmascararDestino(input: SolicitarOtpInput): string {
   if ("usuario" in input) return `${input.usuario} · MFA`;
   return `${input.cedula.slice(0, 2)}•••••${input.cedula.slice(-3)}`;
-}
-
-function generarCodigoOtp(): string {
-  if (process.env.DEMO_FECHA) return OTP_DEMO;
-  return String(randomInt(100_000, 1_000_000));
 }
 
 function calcularBloqueoMs(intentosFallidos: number): number {
@@ -77,6 +82,29 @@ export function esPeticionHttps(req: Request): boolean {
   const proto = req.headers.get("x-forwarded-proto");
   if (proto) return proto.split(",")[0].trim() === "https";
   return req.url.startsWith("https://");
+}
+
+/** Opciones de la cookie de sesión, iguales al ingresar y al cambiar la clave. */
+export function opcionesCookieSesion(req: Request) {
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: esPeticionHttps(req),
+    path: "/",
+    maxAge: SESSION_TTL_SECONDS,
+  };
+}
+
+/** El personal con clave sembrada o reactivada debe cambiarla antes de operar (fuera de demo). */
+export function exigeCambioClave(userRow: Pick<typeof usuarios.$inferSelect, "debeCambiarClave" | "roles">): boolean {
+  return userRow.debeCambiarClave && tieneRolPersonal(userRow.roles) && !modoDemo();
+}
+
+/** Con cambio de clave pendiente solo se puede consultar la sesión (rutas sin roles). */
+export function exigirClaveVigente(cambioPendiente: boolean, rolesRequeridos?: Rol[]): void {
+  if (cambioPendiente && rolesRequeridos && rolesRequeridos.length > 0) {
+    throw new ErrorDominio("ACCESO_DENEGADO", MENSAJE_CAMBIO_CLAVE);
+  }
 }
 
 async function validarCuentaDisponible(
@@ -108,11 +136,12 @@ async function validarCuentaDisponible(
 async function registrarFalloClavePersonal(
   userRow: typeof usuarios.$inferSelect | undefined,
   ahora: Date,
+  flujo: "personal" | "cambio_clave" = "personal",
 ): Promise<void> {
   await audit.emit({
     tipo: "auth.clave_invalida",
     actor: userRow?.id ?? "anonimo",
-    datos: { flujo: "personal" },
+    datos: { flujo },
   });
   if (!userRow) return;
 
@@ -183,6 +212,8 @@ export async function solicitarOtp(
   if (!evalAnti.permitido) {
     throw new ErrorDominio("LIMITE_TASA_EXCEDIDO", "Demasiados intentos. Intenta nuevamente más tarde.");
   }
+  // Antes de tocar la cuenta: sin canal de envío no se emite ningún código (falla cerrado).
+  const canal = obtenerCanalOtp();
 
   const ahora = new Date();
   let usuarioValidado: typeof usuarios.$inferSelect;
@@ -199,7 +230,7 @@ export async function solicitarOtp(
   const expiraEn = new Date(ahora.getTime() + OTP_TTL_MS);
   const desafioId = randomUUID();
   const flujo = esPersonal ? "personal" : "ciudadano";
-  const codigo = generarCodigoOtp();
+  const codigo = canal.generarCodigo();
 
   await db
     .update(otps)
@@ -217,14 +248,32 @@ export async function solicitarOtp(
     creadoEn: ahora,
   });
 
+  let destinoVisible: string | null;
+  try {
+    destinoVisible = await canal.enviar({
+      referencia: desafioId,
+      codigo,
+      expiraEn,
+      contacto: { correo: usuarioValidado.correo, telefono: usuarioValidado.telefono },
+    });
+  } catch (err) {
+    await db.update(otps).set({ consumidoEn: new Date() }).where(eq(otps.id, desafioId));
+    await audit.emit({
+      tipo: "auth.otp_envio_fallido",
+      actor: usuarioValidado.id,
+      datos: { flujo, canal: canal.nombre },
+    });
+    throw err;
+  }
+
   await audit.emit({
     tipo: "auth.otp_emitido",
     actor: usuarioValidado.id,
-    datos: { flujo },
+    datos: { flujo, canal: canal.nombre },
   });
 
   return {
-    destino: enmascararDestino(input),
+    destino: destinoVisible ?? enmascararDestino(input),
     expiraEn: expiraEn.toISOString(),
   };
 }
@@ -302,32 +351,39 @@ export async function verificarOtp(
   }
 
   const mfa = otp.flujo === "personal";
+  await db.update(otps).set({ consumidoEn: ahora }).where(eq(otps.id, otp.id));
+
+  const cambioClave = mfa && exigeCambioClave(usuario);
+  const abierta = await abrirSesion(usuario, { mfa, ip: meta.ip, ahora, cambioClave });
+
+  await audit.emit({
+    tipo: "auth.sesion_iniciada",
+    actor: usuario.id,
+    datos: { mfa, roles: abierta.sesion.roles, cambioClave },
+  });
+
+  return abierta;
+}
+
+async function abrirSesion(
+  usuario: typeof usuarios.$inferSelect,
+  opciones: { mfa: boolean; ip: string; ahora: Date; cambioClave: boolean },
+): Promise<{ sesion: Sesion; token: string }> {
+  const { mfa, ip, ahora, cambioClave } = opciones;
   const sesionId = randomUUID();
   const expiraEn = new Date(ahora.getTime() + SESSION_TTL_SECONDS * 1000);
 
-  await db.update(otps).set({ consumidoEn: ahora }).where(eq(otps.id, otp.id));
   await db.insert(sesiones).values({
     id: sesionId,
     usuarioId: usuario.id,
     mfa,
-    ip: meta.ip,
+    ip,
     expiraEn,
     creadaEn: ahora,
   });
 
   const roles = usuario.roles as Rol[];
-  const token = await firmarSesionToken({
-    jti: sesionId,
-    sub: usuario.id,
-    roles,
-    mfa,
-  });
-
-  await audit.emit({
-    tipo: "auth.sesion_iniciada",
-    actor: usuario.id,
-    datos: { mfa, roles },
-  });
+  const token = await firmarSesionToken({ jti: sesionId, sub: usuario.id, roles, mfa, cambioClave });
 
   const sesion: Sesion = {
     usuarioId: usuario.id,
@@ -337,7 +393,6 @@ export async function verificarOtp(
     mfa,
     expiraEn: expiraEn.toISOString(),
   };
-
   return { sesion, token };
 }
 
@@ -366,7 +421,7 @@ async function auditarDenegacionAcotada(usuarioId: string, rolesRequeridos?: Rol
   });
 }
 
-export async function obtenerSesion(req: Request, rolesRequeridos?: Rol[]): Promise<Sesion> {
+async function cargarSesionVigente(req: Request) {
   const token = extraerCookieDeRequest(req, SESSION_COOKIE_NAME);
   const payload = await verificarSesionToken(token);
   if (!payload) {
@@ -392,9 +447,14 @@ export async function obtenerSesion(req: Request, rolesRequeridos?: Rol[]): Prom
   ) {
     throw new ErrorDominio("NO_AUTENTICADO", "Cuenta suspendida o bloqueada temporalmente");
   }
+  return { ...registro, ahora };
+}
 
+export async function obtenerSesion(req: Request, rolesRequeridos?: Rol[]): Promise<Sesion> {
+  const registro = await cargarSesionVigente(req);
   const rolesUsuario = registro.usuario.roles as Rol[];
   try {
+    exigirClaveVigente(exigeCambioClave(registro.usuario), rolesRequeridos);
     exigirRoles(rolesUsuario, registro.sesion.mfa, rolesRequeridos);
   } catch (err) {
     await auditarDenegacionAcotada(registro.usuario.id, rolesRequeridos);
@@ -409,6 +469,63 @@ export async function obtenerSesion(req: Request, rolesRequeridos?: Rol[]): Prom
     mfa: registro.sesion.mfa,
     expiraEn: registro.sesion.expiraEn.toISOString(),
   };
+}
+
+// Cambio de contraseña del propio personal. Funciona también con el cambio pendiente: es lo
+// único que esa sesión puede hacer. Al terminar se cierran todas las sesiones de la cuenta
+// y se abre una nueva sin la marca de cambio pendiente.
+export async function cambiarClave(
+  req: Request,
+  input: CambiarClaveInput,
+  meta: { ip: string },
+): Promise<{ sesion: Sesion; token: string }> {
+  const { sesion: sesionActual, usuario, ahora } = await cargarSesionVigente(req);
+  if (!usuario.claveHash || !tieneRolPersonal(usuario.roles) || !sesionActual.mfa) {
+    throw new ErrorDominio("ACCESO_DENEGADO", "Solo el personal con ingreso MFA puede cambiar su contraseña");
+  }
+
+  if (!verificarClave(input.claveActual, usuario.claveHash)) {
+    await registrarFalloClavePersonal(usuario, ahora, "cambio_clave");
+    throw new ErrorDominio("VALIDACION_INVALIDA", "La contraseña actual no es correcta");
+  }
+  if (verificarClave(input.claveNueva, usuario.claveHash)) {
+    throw new ErrorDominio("VALIDACION_INVALIDA", "La contraseña nueva debe ser distinta de la actual");
+  }
+  const fallas = incumplimientosClave(input.claveNueva, usuario);
+  if (fallas.length > 0) {
+    throw new ErrorDominio("VALIDACION_INVALIDA", `La contraseña nueva no cumple la política: ${fallas.join("; ")}`);
+  }
+
+  const forzado = usuario.debeCambiarClave;
+  await db
+    .update(usuarios)
+    .set({
+      claveHash: hashClave(input.claveNueva),
+      debeCambiarClave: false,
+      claveActualizadaEn: ahora,
+      intentosClaveFallidos: 0,
+      bloqueadoHasta: null,
+    })
+    .where(eq(usuarios.id, usuario.id));
+
+  const cerradas = await db
+    .update(sesiones)
+    .set({ revocadaEn: ahora })
+    .where(and(eq(sesiones.usuarioId, usuario.id), isNull(sesiones.revocadaEn)))
+    .returning({ id: sesiones.id });
+
+  const abierta = await abrirSesion(
+    { ...usuario, debeCambiarClave: false },
+    { mfa: true, ip: meta.ip, ahora, cambioClave: false },
+  );
+
+  await audit.emit({
+    tipo: "auth.clave_cambiada",
+    actor: usuario.id,
+    datos: { forzado, sesionesCerradas: cerradas.length },
+  });
+
+  return abierta;
 }
 
 export async function cerrarSesion(req: Request): Promise<void> {
@@ -433,7 +550,7 @@ export async function revocarSesionesDeUsuario(
   usuarioId: string,
   actorId: string,
   input?: ContencionUsuarioInput,
-): Promise<{ usuarioId: string; revocadas: number; activo: boolean }> {
+): Promise<{ usuarioId: string; revocadas: number; activo: boolean; debeCambiarClave: boolean }> {
   const { accion, motivo } = input ?? CONTENCION_POR_DEFECTO;
   const [objetivo] = await db.select().from(usuarios).where(eq(usuarios.id, usuarioId)).limit(1);
   if (!objetivo) {
@@ -442,15 +559,22 @@ export async function revocarSesionesDeUsuario(
   if (accion === "suspender" && objetivo.id === actorId) {
     throw new ErrorDominio("AUTOAPROBACION_PROHIBIDA", "No puedes suspender tu propia cuenta");
   }
+  const usaClave = objetivo.claveHash !== null;
+  if (accion === "forzar_cambio_clave" && !usaClave) {
+    throw new ErrorDominio("VALIDACION_INVALIDA", "Esta cuenta no ingresa con contraseña");
+  }
 
   const ahora = new Date();
   let revocadas = 0;
   let activo = objetivo.activo;
+  let debeCambiarClave = objetivo.debeCambiarClave;
 
   if (accion === "reactivar") {
+    // Playbook 1: una cuenta suspendida o bloqueada vuelve con rotación de clave obligatoria.
+    debeCambiarClave = debeCambiarClave || usaClave;
     await db
       .update(usuarios)
-      .set({ activo: true, intentosClaveFallidos: 0, bloqueadoHasta: null })
+      .set({ activo: true, intentosClaveFallidos: 0, bloqueadoHasta: null, debeCambiarClave })
       .where(eq(usuarios.id, objetivo.id));
     activo = true;
   } else {
@@ -465,6 +589,10 @@ export async function revocarSesionesDeUsuario(
       await db.update(usuarios).set({ activo: false }).where(eq(usuarios.id, objetivo.id));
       activo = false;
     }
+    if (accion === "forzar_cambio_clave") {
+      await db.update(usuarios).set({ debeCambiarClave: true }).where(eq(usuarios.id, objetivo.id));
+      debeCambiarClave = true;
+    }
   }
 
   await audit.emit({
@@ -474,11 +602,12 @@ export async function revocarSesionesDeUsuario(
       usuarioObjetivo: objetivo.id,
       revocadas,
       activo,
+      debeCambiarClave,
       conMotivo: Boolean(motivo),
     },
   });
 
-  return { usuarioId: objetivo.id, revocadas, activo };
+  return { usuarioId: objetivo.id, revocadas, activo, debeCambiarClave };
 }
 
 export interface CuentaPersonal {
@@ -489,6 +618,7 @@ export interface CuentaPersonal {
   sedeId: string | null;
   activo: boolean;
   bloqueadoHasta: string | null;
+  debeCambiarClave: boolean;
   sesionesActivas: number;
 }
 
@@ -509,6 +639,7 @@ export async function listarPersonal(): Promise<CuentaPersonal[]> {
       sedeId: usuarios.sedeId,
       activo: usuarios.activo,
       bloqueadoHasta: usuarios.bloqueadoHasta,
+      debeCambiarClave: usuarios.debeCambiarClave,
       sesionesActivas: activas.total,
     })
     .from(usuarios)

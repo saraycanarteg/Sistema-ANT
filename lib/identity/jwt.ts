@@ -3,12 +3,15 @@ import type { Rol } from "@/lib/contracts";
 
 export const SESSION_COOKIE_NAME = "ant_session";
 export const SESSION_TTL_SECONDS = 30 * 60;
+export const MENSAJE_CAMBIO_CLAVE = "Debes cambiar tu contraseña antes de continuar";
 
 export interface SessionTokenPayload {
   jti: string;
   sub: string;
   roles: Rol[];
   mfa: boolean;
+  /** Personal con clave sembrada o reactivada: solo puede cambiarla (claim "cc"). */
+  cambioClave?: boolean;
 }
 
 const MIN_SECRET_BYTES = 32;
@@ -30,7 +33,10 @@ export function getSessionSecretKey(): Uint8Array {
 }
 
 export async function firmarSesionToken(payload: SessionTokenPayload): Promise<string> {
-  return new SignJWT({ roles: payload.roles, mfa: payload.mfa })
+  const claims = payload.cambioClave
+    ? { roles: payload.roles, mfa: payload.mfa, cc: true }
+    : { roles: payload.roles, mfa: payload.mfa };
+  return new SignJWT(claims)
     .setProtectedHeader({ alg: "HS256" })
     .setJti(payload.jti)
     .setSubject(payload.sub)
@@ -61,6 +67,7 @@ export async function verificarSesionToken(
       sub: payload.sub,
       roles: payload.roles as Rol[],
       mfa: payload.mfa,
+      cambioClave: payload.cc === true,
     };
   } catch {
     return null;
