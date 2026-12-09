@@ -11,9 +11,22 @@ export interface SessionTokenPayload {
   mfa: boolean;
 }
 
-function getSecretKey(): Uint8Array {
-  const secret = process.env.SESSION_SECRET ?? "demo-session-secret-cambiar-0000000000";
-  return new TextEncoder().encode(secret);
+const MIN_SECRET_BYTES = 32;
+
+let cachedSecretKey: Uint8Array | null = null;
+let cachedSecretRaw: string | undefined;
+
+export function getSessionSecretKey(): Uint8Array {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret || Buffer.byteLength(secret, "utf8") < MIN_SECRET_BYTES) {
+    throw new Error("SESSION_SECRET debe estar definida y tener al menos 32 bytes");
+  }
+  if (cachedSecretKey && cachedSecretRaw === secret) {
+    return cachedSecretKey;
+  }
+  cachedSecretRaw = secret;
+  cachedSecretKey = new TextEncoder().encode(secret);
+  return cachedSecretKey;
 }
 
 export async function firmarSesionToken(payload: SessionTokenPayload): Promise<string> {
@@ -23,15 +36,16 @@ export async function firmarSesionToken(payload: SessionTokenPayload): Promise<s
     .setSubject(payload.sub)
     .setIssuedAt()
     .setExpirationTime(`${SESSION_TTL_SECONDS}s`)
-    .sign(getSecretKey());
+    .sign(getSessionSecretKey());
 }
 
 export async function verificarSesionToken(
   token: string | undefined,
 ): Promise<SessionTokenPayload | null> {
   if (!token) return null;
+  const key = getSessionSecretKey();
   try {
-    const { payload } = await jwtVerify(token, getSecretKey(), {
+    const { payload } = await jwtVerify(token, key, {
       algorithms: ["HS256"],
     });
     if (

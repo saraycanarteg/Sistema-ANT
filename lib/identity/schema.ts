@@ -11,6 +11,9 @@ export const usuarios = identidadSchema.table("usuarios", {
   claveHash: text("clave_hash"),
   sedeId: text("sede_id"),
   mfa: boolean("mfa").notNull().default(false),
+  activo: boolean("activo").notNull().default(true),
+  intentosClaveFallidos: integer("intentos_clave_fallidos").notNull().default(0),
+  bloqueadoHasta: timestamp("bloqueado_hasta", { withTimezone: true }),
   creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -62,6 +65,9 @@ export const excepcionesTabla = identidadSchema.table(
     estado: text("estado").notNull().default("pendiente"),
     creadaEn: timestamp("creada_en", { withTimezone: true }).notNull(),
     venceEn: timestamp("vence_en", { withTimezone: true }).notNull(),
+    revisadaPor: text("revisada_por").references(() => usuarios.id),
+    revisadaEn: timestamp("revisada_en", { withTimezone: true }),
+    observacionAuditoria: text("observacion_auditoria"),
   },
   (table) => [
     index("excepciones_tramite_idx").on(table.tramiteId),

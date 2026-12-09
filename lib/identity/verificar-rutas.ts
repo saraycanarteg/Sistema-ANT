@@ -18,10 +18,15 @@ function extraerCookie(res: Response): string {
 async function iniciarSesion(
   cuerpoOtp: { cedula: string } | { usuario: string; clave: string },
   identificador: string,
+  ipPrueba: string,
 ): Promise<string> {
+  const headers = {
+    "Content-Type": "application/json",
+    "x-forwarded-for": ipPrueba,
+  };
   const r1 = await fetch(`${BASE_URL}/api/auth/otp`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify(cuerpoOtp),
   });
   assert.equal(r1.status, 200, `OTP (${identificador}) falló (${r1.status})`);
@@ -30,16 +35,16 @@ async function iniciarSesion(
 
   const r2 = await fetch(`${BASE_URL}/api/auth/verify`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify({ identificador, codigo: OTP_DEMO }),
   });
   assert.equal(r2.status, 200, `Verify (${identificador}) falló (${r2.status})`);
   return extraerCookie(r2);
 }
 
-const loginCiudadano = (cedula: string) => iniciarSesion({ cedula }, cedula);
-const loginPersonal = (usuario: string) =>
-  iniciarSesion({ usuario, clave: CLAVE_PERSONAL_DEMO }, usuario);
+const loginCiudadano = (cedula: string, ip: string) => iniciarSesion({ cedula }, cedula, ip);
+const loginPersonal = (usuario: string, ip: string) =>
+  iniciarSesion({ usuario, clave: CLAVE_PERSONAL_DEMO }, usuario, ip);
 
 async function llamar(
   method: string,
@@ -74,14 +79,14 @@ async function main() {
   const staffLogin = await llamar("GET", "/staff/ingresar");
   assert.equal(staffLogin.status, 200, "GET /staff/ingresar debe ser pública");
 
-  // 2. Sesiones de prueba
+  // 2. Sesiones de prueba (IP de prueba por usuario para no chocar con el límite 5/min por IP)
   const [cCiudadano, cRtv, cVentanilla, cSup1, cSup2, cAuditor] = await Promise.all([
-    loginCiudadano("1700000019"),
-    loginPersonal("rtv1"),
-    loginPersonal("ventanilla1"),
-    loginPersonal("supervisor1"),
-    loginPersonal("supervisor2"),
-    loginPersonal("auditor1"),
+    loginCiudadano("1700000019", "198.51.100.10"),
+    loginPersonal("rtv1", "198.51.100.11"),
+    loginPersonal("ventanilla1", "198.51.100.12"),
+    loginPersonal("supervisor1", "198.51.100.13"),
+    loginPersonal("supervisor2", "198.51.100.14"),
+    loginPersonal("auditor1", "198.51.100.15"),
   ]);
 
   // 3. Páginas /staff/* bloqueadas sin sesión y para ciudadanos
@@ -109,6 +114,7 @@ async function main() {
   // 4. Todas las APIs de personal/protegidas devuelven 401 sin sesión
   const apisProtegidas: [string, string][] = [
     ["GET", "/api/auth/me"],
+    ["POST", "/api/auth/usuarios/p-rtv1/revocar"],
     ["POST", "/api/rtv/checkin"],
     ["POST", "/api/rtv/t1/resultado"],
     ["POST", "/api/rtv/t1/re-revision"],
@@ -116,6 +122,7 @@ async function main() {
     ["GET", "/api/excepciones"],
     ["POST", "/api/excepciones"],
     ["POST", "/api/excepciones/e1/aprobar"],
+    ["POST", "/api/excepciones/e1/revisar"],
     ["POST", "/api/registro/cierre"],
     ["GET", "/api/registro/historico/PDA-1005"],
     ["POST", "/api/integracion/legado"],
@@ -129,17 +136,29 @@ async function main() {
     ["GET", "/api/auditoria/verificar"],
     ["GET", "/api/auditoria/exportar"],
     ["GET", "/api/auditoria/alertas"],
+    ["POST", "/api/auditoria/alertas/a1/revisar"],
     ["GET", "/api/auditoria/conciliacion"],
     ["POST", "/api/auditoria/demo/alterar"],
     ["GET", "/api/privacidad/solicitudes"],
+    ["POST", "/api/privacidad/solicitudes/s1/resolver"],
   ];
   for (const [method, path] of apisProtegidas) {
     const res = await llamar(method, path);
     assert.equal(res.status, 401, `${method} ${path} sin sesión debe devolver 401 (dio ${res.status})`);
   }
 
-  // 5. Rol equivocado -> 403 en las rutas de personal de Carlos
+  // Ruta interna entre servicios rechaza acceso directo en monolito o sin token
+  const interno = await llamar("POST", "/interno/identity/requireSession", undefined, { args: [] });
+  assert.equal(interno.status, 404, `POST /interno/* sin token debe devolver 404 (dio ${interno.status})`);
+
+  // 5. Rol equivocado -> 403 en las rutas de personal de todos los módulos
   const casos403: [string, string, string, unknown?][] = [
+    ["POST", "/api/auth/usuarios/p-rtv1/revocar", cCiudadano],
+    ["POST", "/api/auth/usuarios/p-rtv1/revocar", cRtv],
+    ["POST", "/api/auth/usuarios/p-rtv1/revocar", cAuditor],
+    ["POST", "/api/excepciones/e1/revisar", cCiudadano, { observacion: "Intento no autorizado" }],
+    ["POST", "/api/excepciones/e1/revisar", cSup1, { observacion: "Intento de supervisor" }],
+    ["POST", "/api/excepciones/e1/revisar", cVentanilla, { observacion: "Intento de ventanilla" }],
     ["GET", "/api/rtv/dia", cCiudadano],
     ["GET", "/api/rtv/dia", cVentanilla],
     ["POST", "/api/rtv/checkin", cCiudadano, { token: "x", placa: "PDA-1005" }],
@@ -160,6 +179,37 @@ async function main() {
     ["POST", "/api/excepciones/e1/aprobar", cRtv],
     ["POST", "/api/excepciones/e1/aprobar", cVentanilla],
     ["POST", "/api/excepciones/e1/aprobar", cAuditor],
+    ["POST", "/api/registro/cierre", cCiudadano],
+    ["POST", "/api/registro/cierre", cRtv],
+    ["POST", "/api/registro/cierre", cAuditor],
+    ["GET", "/api/registro/historico/PDA-1005", cCiudadano],
+    ["GET", "/api/registro/historico/PDA-1005", cRtv],
+    ["POST", "/api/integracion/legado", cCiudadano],
+    ["POST", "/api/integracion/legado", cVentanilla],
+    ["POST", "/api/integracion/legado", cAuditor],
+    ["POST", "/api/integracion/procesar", cCiudadano],
+    ["POST", "/api/integracion/procesar", cVentanilla],
+    ["GET", "/api/integracion/outbox", cCiudadano],
+    ["GET", "/api/integracion/outbox", cRtv],
+    ["GET", "/api/pagos/dia", cCiudadano],
+    ["GET", "/api/pagos/dia", cVentanilla],
+    ["POST", "/api/pagos/fuentes", cCiudadano],
+    ["POST", "/api/pagos/fuentes", cAuditor],
+    ["GET", "/api/turnos/del-dia", cCiudadano],
+    ["PATCH", "/api/turnos/capacidad", cCiudadano],
+    ["PATCH", "/api/turnos/capacidad", cRtv],
+    ["PATCH", "/api/turnos/capacidad", cAuditor],
+    ["GET", "/api/auditoria/eventos", cCiudadano],
+    ["GET", "/api/auditoria/eventos", cRtv],
+    ["GET", "/api/auditoria/verificar", cCiudadano],
+    ["GET", "/api/auditoria/exportar", cVentanilla],
+    ["GET", "/api/auditoria/alertas", cRtv],
+    ["POST", "/api/auditoria/alertas/a1/revisar", cVentanilla],
+    ["GET", "/api/auditoria/conciliacion", cVentanilla],
+    ["POST", "/api/auditoria/demo/alterar", cRtv],
+    ["GET", "/api/privacidad/solicitudes", cCiudadano],
+    ["GET", "/api/privacidad/solicitudes", cSup1],
+    ["POST", "/api/privacidad/solicitudes/s1/resolver", cSup1],
   ];
   for (const [method, path, cookie, body] of casos403) {
     const res = await llamar(method, path, cookie, body);
@@ -222,8 +272,75 @@ async function main() {
   assert.equal((aprob2.json as { estado: string }).estado, "aprobada");
   assert.equal((aprob2.json as { aprobadores: string[] }).aprobadores.length, 2);
 
+  // 7b. P1.5: Revisión posterior obligatoria por auditor independiente (≤ 24 h)
+  const revAud = await llamar("POST", `/api/excepciones/${excDobleId}/revisar`, cAuditor, {
+    observacion: "Respaldo documental y doble firma verificados sin conflicto de interés.",
+  });
+  assert.equal(revAud.status, 200, `Revisión de auditor falló (${revAud.status})`);
+  assert.ok((revAud.json as { revisadaPor?: string }).revisadaPor, "Debe registrar revisadaPor");
+  const revDuplicada = await llamar("POST", `/api/excepciones/${excDobleId}/revisar`, cAuditor, {
+    observacion: "Segundo intento de revisión debe rechazarse",
+  });
+  assert.equal(revDuplicada.status, 409, "Revisión duplicada debe devolver 409");
+
+  // 8. P0.4: Kill-switch de sesiones y suspensión/reactivación de cuenta por supervisor
+  const autoSusp = await llamar("POST", "/api/auth/usuarios/p-supervisor1/revocar", cSup1, {
+    accion: "suspender",
+    motivo: "Prueba de bloqueo de autosuspension",
+  });
+  assert.equal(autoSusp.status, 409, "Un supervisor no debe poder suspenderse a sí mismo");
+
+  const suspRtv = await llamar("POST", "/api/auth/usuarios/p-rtv1/revocar", cSup1, {
+    accion: "suspender",
+    motivo: "Contencion preventiva en prueba de seguridad",
+  });
+  assert.equal(suspRtv.status, 200);
+  assert.equal((suspRtv.json as { activo: boolean }).activo, false);
+  assert.ok((suspRtv.json as { revocadas: number }).revocadas >= 1);
+
+  const rtvRevocado = await llamar("GET", "/api/auth/me", cRtv);
+  assert.equal(rtvRevocado.status, 401, "La sesión revocada de rtv1 debe fallar inmediatamente");
+
+  const reactRtv = await llamar("POST", "/api/auth/usuarios/p-rtv1/revocar", cSup1, {
+    accion: "reactivar",
+    motivo: "Reactivacion tras prueba de contencion",
+  });
+  assert.equal(reactRtv.status, 200);
+  assert.equal((reactRtv.json as { activo: boolean }).activo, true);
+
+  // 9. P1.3: Antifraude activo en /api/auth/otp y en fallos de /api/auth/verify (429)
+  const enviarRafaga = (ruta: string, ip: string, cuerpo: Record<string, string>) =>
+    Promise.all(
+      Array.from({ length: 6 }, async () => {
+        const res = await fetch(`${BASE_URL}${ruta}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-forwarded-for": ip },
+          body: JSON.stringify(cuerpo),
+        });
+        return res.status;
+      }),
+    );
+
+  const estadosOtp = await enviarRafaga("/api/auth/otp", "198.51.100.99", {
+    usuario: "usuario-inexistente",
+    clave: "clave-invalida",
+  });
+  assert.ok(
+    estadosOtp.includes(429),
+    `Una ráfaga de 6 OTP desde la misma IP debe devolver 429 (dio ${estadosOtp.join(", ")})`,
+  );
+
+  const estadosVerify = await enviarRafaga("/api/auth/verify", "198.51.100.98", {
+    identificador: "usuario-inexistente",
+    codigo: "000000",
+  });
+  assert.ok(
+    estadosVerify.includes(429),
+    `Una ráfaga de 6 /api/auth/verify fallidos desde la misma IP debe devolver 429 (dio ${estadosVerify.join(", ")})`,
+  );
+
   console.log(
-    `OK: ${paginasPersonal.length} páginas /staff, ${apisProtegidas.length} APIs sin sesión (401), ${casos403.length} pruebas RBAC (403) y flujo E10 verificados.`,
+    `OK: ${paginasPersonal.length} páginas /staff, ${apisProtegidas.length} APIs sin sesión (401), ${casos403.length} pruebas RBAC (403), /interno (404), E10 + auditor 24 h, contención de usuario y antifraude OTP/verify (429) verificados.`,
   );
 }
 

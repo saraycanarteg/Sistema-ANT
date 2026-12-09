@@ -13,6 +13,7 @@ import {
   SEDES,
 } from "@/lib/contracts";
 import { db } from "@/lib/db";
+import { excepciones } from "@/lib/excepciones";
 import { tramites } from "@/lib/tramites";
 import { turnos } from "@/lib/turnos";
 import { atencionesRtv, resultadosRtv } from "./schema";
@@ -21,6 +22,46 @@ import type { AtencionRtvDto } from "./types";
 export type { AtencionRtvDto };
 
 const SEDE_IDS = new Set(SEDES.map((s) => s.id));
+const HORA_APERTURA_SEDE = 7;
+const HORA_CIERRE_SEDE = 18;
+const FORMATEADOR_HORA_EC = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Guayaquil",
+  hour: "numeric",
+  hour12: false,
+});
+
+export function horaLocalEcuador(fecha: Date): number {
+  const hora = Number(FORMATEADOR_HORA_EC.format(fecha));
+  return hora === 24 ? 0 : hora;
+}
+
+export function esHorarioLaboralRtv(fecha: Date): boolean {
+  const hora = horaLocalEcuador(fecha);
+  return hora >= HORA_APERTURA_SEDE && hora < HORA_CIERRE_SEDE;
+}
+
+async function validarHorarioAtencionRtv(
+  tramiteId: string,
+  operadorId: string,
+  ahora: Date,
+): Promise<void> {
+  const exigir = process.env.RTV_EXIGIR_HORARIO === "true" || !process.env.DEMO_FECHA;
+  if (!exigir || esHorarioLaboralRtv(ahora)) return;
+
+  const autorizada = await excepciones.estaAprobada(tramiteId, "atencion_fuera_horario");
+  if (autorizada) return;
+
+  await audit.emit({
+    tramiteId,
+    tipo: "rtv.fuera_de_horario_bloqueada",
+    actor: operadorId,
+    datos: { horaLocal: horaLocalEcuador(ahora) },
+  });
+  throw new ErrorDominio(
+    "BLOQUEO_VIGENTE",
+    "Atención RTV fuera de horario de sede (07:00–18:00). Requiere excepción aprobada de atención fuera de horario.",
+  );
+}
 
 export const CheckinRtvSchema = z.object({
   token: z.string().trim().min(1, "Token QR requerido"),
@@ -122,9 +163,11 @@ export async function checkinRtv(
     );
   }
 
+  const ahora = hoy();
+  await validarHorarioAtencionRtv(tramiteId, operadorId, ahora);
+
   await tramites.setEstado(tramiteId, "rtv_en_curso", operadorId);
 
-  const ahora = hoy();
   const sedeId = input.sedeId ?? "quito-norte";
 
   const [creada] = await db
