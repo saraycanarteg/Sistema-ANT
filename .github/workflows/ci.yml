@@ -8,13 +8,22 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
-    env:
-      POSTGRES_PASSWORD: ci-postgres-secret
-      DB_PASSWORD_APP: ci-app-secret
-      DATABASE_MIGRATION_URL: postgres://ant:ci-postgres-secret@localhost:5434/ant
-      DATABASE_URL: postgres://ant_app:ci-app-secret@localhost:5434/ant
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Generate ephemeral secrets
+        run: |
+          pg="$(openssl rand -hex 24)"
+          app="$(openssl rand -hex 24)"
+          for v in "$pg" "$app"; do echo "::add-mask::$v"; done
+          {
+            echo "POSTGRES_PASSWORD=$pg"
+            echo "DB_PASSWORD_APP=$app"
+            echo "DATABASE_MIGRATION_URL=postgres://ant:$pg@localhost:5434/ant"
+            echo "DATABASE_URL=postgres://ant_app:$app@localhost:5434/ant"
+            echo "SESSION_SECRET=$(openssl rand -hex 32)"
+            echo "QR_SECRET=$(openssl rand -hex 32)"
+            echo "VAULT_KEY=$(openssl rand -base64 32)"
+          } >> "$GITHUB_ENV"
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -36,10 +45,6 @@ jobs:
       - name: Run tests
         run: pnpm test
       - name: Start application
-        env:
-          SESSION_SECRET: ci-session-secret-at-least-32-bytes-long
-          QR_SECRET: ci-qr-secret-at-least-32-bytes-long
-          VAULT_KEY: WjkSI3zE2r1OViTH1SDoo3W4na+AUMtmE8qqbZh/+1Q=
         run: docker compose --profile app up -d --build --wait app
       - name: Check route authorization
         run: pnpm test:rutas

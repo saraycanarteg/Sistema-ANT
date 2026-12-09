@@ -13,7 +13,7 @@ const nextConfig: NextConfig = {
       },
     },
   },
-  async headers() {
+  headers() {
     const production = process.env.NODE_ENV === "production";
     const headers = [
       { key: "X-Frame-Options", value: "DENY" },
@@ -33,7 +33,7 @@ const nextConfig: NextConfig = {
         value: "max-age=63072000; includeSubDomains",
       });
     }
-    return [{ source: "/(.*)", headers }];
+    return Promise.resolve([{ source: "/(.*)", headers }]);
   },
 };
 
