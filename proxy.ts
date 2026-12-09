@@ -22,6 +22,7 @@ const ROLES_POR_PAGINA_STAFF: [string, readonly Rol[]][] = [
   ["/staff/excepciones", ["ventanilla", "supervisor", "auditor"]],
   ["/staff/auditoria", ["auditor", "supervisor"]],
   ["/staff/privacidad", ["auditor"]],
+  ["/staff/cuentas", ["supervisor"]],
   ["/staff", ["supervisor"]],
 ];
 
@@ -46,7 +47,7 @@ interface ReglaApi {
 }
 
 const REGLAS_API: readonly ReglaApi[] = [
-  { match: (p) => p.startsWith("/api/auth/usuarios/"), roles: ["supervisor"] },
+  { match: (p) => p === "/api/auth/usuarios" || p.startsWith("/api/auth/usuarios/"), roles: ["supervisor"] },
   { match: (p) => p === "/api/rtv/dia", roles: ["rtv", "supervisor", "auditor"] },
   { match: (p) => p.startsWith("/api/rtv/"), roles: ["rtv"] },
   { match: (p) => p.startsWith("/api/excepciones/") && p.endsWith("/aprobar"), roles: ["supervisor"] },

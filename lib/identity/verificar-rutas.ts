@@ -101,6 +101,7 @@ async function main() {
     "/staff/historico",
     "/staff/auditoria",
     "/staff/privacidad",
+    "/staff/cuentas",
   ];
   for (const ruta of paginasPersonal) {
     const sinSesion = await llamar("GET", ruta);
@@ -114,6 +115,7 @@ async function main() {
   // 4. Todas las APIs de personal/protegidas devuelven 401 sin sesión
   const apisProtegidas: [string, string][] = [
     ["GET", "/api/auth/me"],
+    ["GET", "/api/auth/usuarios"],
     ["POST", "/api/auth/usuarios/p-rtv1/revocar"],
     ["POST", "/api/rtv/checkin"],
     ["POST", "/api/rtv/t1/resultado"],
@@ -153,6 +155,9 @@ async function main() {
 
   // 5. Rol equivocado -> 403 en las rutas de personal de todos los módulos
   const casos403: [string, string, string, unknown?][] = [
+    ["GET", "/api/auth/usuarios", cCiudadano],
+    ["GET", "/api/auth/usuarios", cRtv],
+    ["GET", "/api/auth/usuarios", cAuditor],
     ["POST", "/api/auth/usuarios/p-rtv1/revocar", cCiudadano],
     ["POST", "/api/auth/usuarios/p-rtv1/revocar", cRtv],
     ["POST", "/api/auth/usuarios/p-rtv1/revocar", cAuditor],
