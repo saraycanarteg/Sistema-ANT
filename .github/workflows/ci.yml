@@ -8,6 +8,12 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # El token por defecto del repo es de solo lectura; upload-sarif necesita escribir alertas
+    # de Code Scanning (y leer la ejecución). Nada más.
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
