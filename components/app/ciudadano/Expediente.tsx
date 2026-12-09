@@ -124,6 +124,21 @@ export function Expediente() {
           </Aviso>
         )}
 
+        {/* El documento solo existe con el acuse del registro nacional, es decir, ya matriculado. */}
+        {t.estado === "matriculado" && (
+          <Aviso tono="exito" icono={<FileText />} titulo="Tu matrícula está emitida">
+            El registro nacional confirmó tu matrícula.{" "}
+            <a
+              href={`/documentos/matricula/${t.id}`}
+              target="_blank"
+              rel="noopener"
+              className="font-semibold text-celeste hover:underline"
+            >
+              Ver e imprimir el documento
+            </a>
+          </Aviso>
+        )}
+
         <section aria-labelledby="titulo-historial">
           <h2 id="titulo-historial" className="mb-4 text-base font-semibold">
             Historial
