@@ -1,3 +1,4 @@
+import "./como-admin";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sql } from "../../lib/db";
