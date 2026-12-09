@@ -44,6 +44,8 @@ jobs:
         run: docker compose up -d --wait db
       - name: Apply schemas and SQL
         run: pnpm db:push
+      - name: Verify least-privilege roles
+        run: pnpm db:roles:verificar
       - name: Seed database
         run: pnpm db:seed
       - name: Run tests
