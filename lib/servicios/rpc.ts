@@ -5,13 +5,16 @@ import { createHash, timingSafeEqual } from "node:crypto";
 
 export const CABECERA_TOKEN = "x-servicio-token";
 
+// Un token corto o vacío se adivina: por debajo de este largo las llamadas internas se rechazan.
+export const LARGO_MINIMO_TOKEN = 32;
+
 export const tokenServicio = () => process.env.SERVICIO_TOKEN ?? "";
 
 const huella = (s: string) => createHash("sha256").update(s).digest();
 
 export function tokenValido(req: Request): boolean {
   const esperado = tokenServicio();
-  if (!esperado) return false;
+  if (esperado.length < LARGO_MINIMO_TOKEN) return false;
   return timingSafeEqual(huella(req.headers.get(CABECERA_TOKEN) ?? ""), huella(esperado));
 }
 
