@@ -4,25 +4,107 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Paleta ÚNICA del sistema. Predominan el blanco y el celeste de la paleta del proyecto; amarillo,
+ * rojo y café dan contraste en íconos, etiquetas y detalles. Superficies planas y fondos con ondas
+ * muy leves (components/app/Fondo.tsx). Cada color se define una sola vez aquí.
+ * Contraste sobre blanco (WCAG 2.2 AA, ≥ 4.5:1): celeste 4,6:1 · celeste oscuro 6,1:1 · rojo 5,9:1
+ * · café 9,6:1 · verde 6,2:1 · texto suave 5,8:1. El amarillo NO se usa para texto.
+ */
+:root {
+  color-scheme: light;
+
+  /* Neutros: blanco y grises fríos muy claros */
+  --blanco: #ffffff;
+  --superficie: #f7f9fb;
+  --realce: #eef3f8;
+  --borde: #e3e8ef;
+  /* Borde de controles de formulario: ≥ 3:1 sobre blanco (WCAG 1.4.11). */
+  --borde-fuerte: #828d9c;
+  --texto: #17202b;
+  --texto-suave: #5b6675;
+
+  /* Marca */
+  --logo: #0061fe;
+  --celeste: #2078c2;
+  --celeste-oscuro: #1764a6;
+  --celeste-claro: #eaf3fb;
+  --celeste-medio: #c7e0f4;
+  --amarillo: #edcc4d;
+  --amarillo-claro: #fcf5da;
+  --cafe: #623f1b;
+  --rojo: #bb240a;
+  --rojo-claro: #fcece8;
+  /* Solo para estados "al día / aprobado": verde apagado, nunca como color de marca. */
+  --verde: #2f6b45;
+  --verde-claro: #e8f2eb;
+
+  --foco: var(--celeste);
+
+  /* Variables de shadcn/ui: alias de la paleta anterior, sin valores propios. */
+  --background: var(--blanco);
+  --foreground: var(--texto);
+  --card: var(--blanco);
+  --card-foreground: var(--texto);
+  --popover: var(--blanco);
+  --popover-foreground: var(--texto);
+  --primary: var(--celeste);
+  --primary-foreground: var(--blanco);
+  --secondary: var(--celeste-claro);
+  --secondary-foreground: var(--celeste-oscuro);
+  --muted: var(--superficie);
+  --muted-foreground: var(--texto-suave);
+  --accent: var(--celeste-claro);
+  --accent-foreground: var(--celeste-oscuro);
+  --destructive: var(--rojo);
+  --border: var(--borde);
+  --input: var(--borde-fuerte);
+  --ring: var(--celeste);
+
+  --chart-1: var(--celeste);
+  --chart-2: var(--amarillo);
+  --chart-3: var(--cafe);
+  --chart-4: var(--rojo);
+  --chart-5: var(--texto-suave);
+
+  --radius: 0.5rem;
+
+  --sidebar: var(--superficie);
+  --sidebar-foreground: var(--texto);
+  --sidebar-primary: var(--celeste);
+  --sidebar-primary-foreground: var(--blanco);
+  --sidebar-accent: var(--realce);
+  --sidebar-accent-foreground: var(--texto);
+  --sidebar-border: var(--borde);
+  --sidebar-ring: var(--celeste);
+}
+
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
+  --color-blanco: var(--blanco);
+  --color-superficie: var(--superficie);
+  --color-realce: var(--realce);
+  --color-borde: var(--borde);
+  --color-borde-fuerte: var(--borde-fuerte);
+  --color-texto: var(--texto);
+  --color-texto-suave: var(--texto-suave);
+  --color-logo: var(--logo);
+  --color-celeste: var(--celeste);
+  --color-celeste-oscuro: var(--celeste-oscuro);
+  --color-celeste-claro: var(--celeste-claro);
+  --color-celeste-medio: var(--celeste-medio);
+  --color-amarillo: var(--amarillo);
+  --color-amarillo-claro: var(--amarillo-claro);
+  --color-cafe: var(--cafe);
+  /* Alias para el texto sobre amarillo (antes "ámbar"): es el café de la paleta. */
+  --color-ambar-texto: var(--cafe);
+  --color-rojo: var(--rojo);
+  --color-rojo-claro: var(--rojo-claro);
+  --color-verde: var(--verde);
+  --color-verde-claro: var(--verde-claro);
+  --font-sans: var(--font-instrument);
+  --font-mono: var(--font-spline-mono);
+  --font-display: var(--font-wix-display);
+  --font-heading: var(--font-wix-display);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -39,6 +121,22 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-control: calc(var(--radius) * 0.75);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -48,73 +146,82 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-:root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+/* Utilidades compartidas: cambian aquí y no en cada pantalla. */
+
+/* Títulos y cifras destacadas: tipografía de titulares (Wix Madefor Display). */
+@utility font-heading {
+  font-family: var(--font-wix-display), var(--font-instrument), sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.015em;
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+/* Bloque de contenido: blanco, borde fino, sin sombra. */
+@utility panel {
+  @apply rounded-lg border border-borde bg-white;
+}
+
+/* Encabezado de tabla (vista de base de datos): rótulos pequeños en gris sobre blanco. */
+@utility table-head {
+  @apply border-b border-borde bg-white text-xs font-medium text-texto-suave;
+}
+
+/* Flotación lenta de las figuras de fondo (se detiene con movimiento reducido). */
+@keyframes flotar {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(0, -16px, 0);
+  }
+}
+@utility animate-flotar {
+  animation: flotar 9s ease-in-out infinite alternate;
+}
+
+/* Rótulo pequeño en mayúsculas (pasos, secciones). */
+@utility rotulo {
+  @apply text-[11px] font-medium tracking-[0.04em] text-texto-suave uppercase;
+}
+
+body {
+  background: var(--blanco);
+  color: var(--texto);
+  font-family: var(--font-instrument), Arial, Helvetica, sans-serif;
+  /* Texto base compacto (14 px) para aprovechar el ancho en escritorio. */
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+/* WCAG 2.4.7 / 2.4.11: foco siempre visible y no oculto */
+:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* WCAG 2.3.3: respetar la preferencia de movimiento reducido */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+dialog::backdrop {
+  background: rgb(25 22 19 / 0.4);
+}
+
+.sr-only-focusable:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 @layer base {
@@ -126,5 +233,19 @@
   }
   html {
     @apply font-sans;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  ::selection {
+    background: var(--celeste-medio);
+  }
+}
+
+/* Comprobantes y recibos: al imprimir se ocultan menús y botones. */
+@media print {
+  .no-imprimir {
+    display: none !important;
   }
 }

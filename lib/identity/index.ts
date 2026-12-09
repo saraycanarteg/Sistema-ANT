@@ -1,22 +1,11 @@
-import { CIUDADANOS, PERSONAL } from "@/lib/contracts/seed";
-import type { PuertoIdentity, Sesion } from "@/lib/contracts";
+import type { PuertoIdentity } from "@/lib/contracts";
+import { conectar } from "@/lib/servicios";
+import { sesionPorToken } from "./respaldo";
+import { obtenerSesion } from "./service";
 
-// STUB de Fase 0 (dueño: Carlos): siempre hay sesión. Si se piden roles, devuelve un
-// usuario de personal con el primero de ellos; si no, a la ciudadana Ana Demo.
-export const identity: PuertoIdentity = {
-  async requireSession(_req, roles) {
-    const usuario =
-      roles?.length && !roles.includes("ciudadano")
-        ? (PERSONAL.find((p) => p.roles.includes(roles[0])) ?? PERSONAL[0])
-        : CIUDADANOS[0];
-    const sesion: Sesion = {
-      usuarioId: usuario.id,
-      cedula: usuario.cedula,
-      nombre: usuario.nombre,
-      roles: usuario.roles,
-      mfa: usuario.mfa,
-      expiraEn: new Date(Date.now() + 30 * 60_000).toISOString(),
-    };
-    return sesion;
-  },
-};
+// Con servicios separados, si identidad no responde se valida solo el JWT (respaldo.ts).
+export const identity: PuertoIdentity = conectar(
+  "identity",
+  { requireSession: obtenerSesion },
+  { timeoutMs: 2000, siNoResponde: { requireSession: sesionPorToken } },
+);

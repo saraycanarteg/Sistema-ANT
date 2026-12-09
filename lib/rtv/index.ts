@@ -1,19 +1,8 @@
 import type { PuertoRtv } from "@/lib/contracts";
+import { conectar } from "@/lib/servicios";
+import { listarFilasDelDia, obtenerResultadoDeTramite } from "./service";
 
-// STUB de Fase 0 (dueño: Carlos).
-export const rtv: PuertoRtv = {
-  async resultadoDe(tramiteId) {
-    return {
-      turnoId: "turno-demo-1",
-      tramiteId,
-      resultado: "aprobada",
-      defectos: [],
-      operadorId: "p-rtv1",
-      reRevision: false,
-      en: new Date().toISOString(),
-    };
-  },
-  async listarDelDia() {
-    return [];
-  },
-};
+export const rtv: PuertoRtv = conectar("rtv", {
+  resultadoDe: obtenerResultadoDeTramite,
+  listarDelDia: listarFilasDelDia,
+});

@@ -1,4 +1,13 @@
-// Dueña: Saray. Ingreso del personal: usuario, contraseña de demo y OTP (MFA obligatorio).
-export default function StaffIngresar() {
-  return <h1 className="text-2xl font-semibold">Ingreso del personal</h1>;
+import type { Metadata } from "next";
+import { FormularioIngreso } from "@/components/app/acceso/FormularioIngreso";
+import { MarcoAcceso } from "@/components/app/acceso/MarcoAcceso";
+
+export const metadata: Metadata = { title: "Ingreso del personal" };
+
+export default function IngresoPersonal() {
+  return (
+    <MarcoAcceso variante="personal">
+      <FormularioIngreso variante="personal" />
+    </MarcoAcceso>
+  );
 }

@@ -5,3 +5,4 @@ export * from "./entidades";
 export * from "./puertos";
 export * from "./municipios";
 export * from "./fecha";
+export * from "./api";

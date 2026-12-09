@@ -26,7 +26,15 @@ export interface PuertoAudit {
   }): Promise<void>;
 }
 
-export type AccionVigilada = "otp" | "reserva" | "pago" | "consulta_historica";
+// verificacion_otp: POST /api/auth/verify (adivinar el código). solicitud_privacidad: el
+// formulario público POST /api/privacidad/solicitudes (plan de seguridad P1.3).
+export type AccionVigilada =
+  | "otp"
+  | "verificacion_otp"
+  | "reserva"
+  | "pago"
+  | "consulta_historica"
+  | "solicitud_privacidad";
 
 export interface PuertoAntifraude {
   evaluar(i: {
