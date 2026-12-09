@@ -2,7 +2,7 @@
 // y conserva la hora real. En el navegador se usa NEXT_PUBLIC_DEMO_FECHA (mismo valor).
 export function hoy(): Date {
   const real = new Date();
-  if (process.env.NODE_ENV === "production" &&
+  if (process.env.ANT_ENTORNO === "produccion" &&
       (process.env.DEMO_FECHA || process.env.NEXT_PUBLIC_DEMO_FECHA)) {
     throw new Error("DEMO_FECHA no está permitido en producción");
   }

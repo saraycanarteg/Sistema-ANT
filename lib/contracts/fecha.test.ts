@@ -3,10 +3,10 @@ import { test } from "node:test";
 import { hoy } from "./fecha";
 
 test("hoy rechaza fechas de demostración en producción", () => {
-  const variables = ["NODE_ENV", "DEMO_FECHA", "NEXT_PUBLIC_DEMO_FECHA"];
+  const variables = ["ANT_ENTORNO", "DEMO_FECHA", "NEXT_PUBLIC_DEMO_FECHA"];
   const originales = new Map(variables.map((key) => [key, process.env[key]]));
   try {
-    process.env[variables[0]] = "production";
+    process.env.ANT_ENTORNO = "produccion";
     delete process.env.DEMO_FECHA;
     delete process.env.NEXT_PUBLIC_DEMO_FECHA;
 

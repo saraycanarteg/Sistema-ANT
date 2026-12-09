@@ -42,6 +42,9 @@ export async function seed(): Promise<void> {
         claveHash: sql`excluded.clave_hash`,
         sedeId: sql`excluded.sede_id`,
         mfa: sql`excluded.mfa`,
+        activo: true,
+        intentosClaveFallidos: 0,
+        bloqueadoHasta: null,
       },
     });
 }

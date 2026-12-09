@@ -18,8 +18,12 @@ jobs:
           {
             echo "POSTGRES_PASSWORD=$pg"
             echo "DB_PASSWORD_APP=$app"
-            echo "DATABASE_MIGRATION_URL=postgres://ant:$pg@localhost:5434/ant"
+            for s in IDENTIDAD RTV TURNOS PAGOS TRAMITES AUDITORIA; do
+              echo "DB_PASSWORD_$s=$(openssl rand -hex 24)"
+            done
+            echo "DATABASE_ADMIN_URL=postgres://ant:$pg@localhost:5434/ant"
             echo "DATABASE_URL=postgres://ant_app:$app@localhost:5434/ant"
+            echo "SERVICIO_TOKEN=$(openssl rand -hex 32)"
             echo "SESSION_SECRET=$(openssl rand -hex 32)"
             echo "QR_SECRET=$(openssl rand -hex 32)"
             echo "VAULT_KEY=$(openssl rand -base64 32)"

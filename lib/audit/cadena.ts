@@ -7,6 +7,10 @@ export const GENESIS = "0".repeat(64);
 
 // JSON canónico: claves ordenadas en todos los niveles, sin espacios y sin `undefined`.
 // El mismo evento produce siempre el mismo texto, en cualquier máquina o lenguaje.
+// Orden por unidades de código UTF-16: el mismo que sort() sin argumentos, explícito
+// para que no dependa del idioma (localeCompare cambiaría los hashes).
+const porCodigo = (a: string, b: string) => Number(a > b) - Number(a < b);
+
 export function canonico(v: unknown): string {
   if (v === null || typeof v !== "object") {
     const s = JSON.stringify(v);
@@ -16,7 +20,7 @@ export function canonico(v: unknown): string {
   const obj = v as Record<string, unknown>;
   const partes = Object.keys(obj)
     .filter((k) => obj[k] !== undefined)
-    .sort()
+    .sort(porCodigo)
     .map((k) => `${JSON.stringify(k)}:${canonico(obj[k])}`);
   return `{${partes.join(",")}}`;
 }

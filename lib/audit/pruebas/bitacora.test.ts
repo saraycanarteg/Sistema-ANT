@@ -24,15 +24,20 @@ for (const op of [
 }
 
 test("50 emit simultáneos: 50 eventos seguidos y la cadena no se bifurca", async () => {
+  // Lote propio: otros archivos de prueba corren en paralelo y también escriben eventos.
+  const lote = `l${Date.now()}`;
+  const delLote = async () =>
+    Number((await db.execute(q`select count(*)::int as n from auditoria.eventos where tramite_id like ${`prueba-conc-${lote}-%`}`))[0].n);
   const antes = await total();
   const fallidosAntes = emitFallidos();
   await Promise.all(
     Array.from({ length: 50 }, (_, i) =>
-      audit.emit({ tramiteId: `prueba-conc-${i}`, tipo: "prueba.concurrencia", actor: "sistema", datos: { i } }),
+      audit.emit({ tramiteId: `prueba-conc-${lote}-${i}`, tipo: "prueba.concurrencia", actor: "sistema", datos: { i } }),
     ),
   );
   assert.equal(emitFallidos(), fallidosAntes, "ningún emit debe fallar");
-  assert.equal((await total()) - antes, 50);
+  assert.equal(await delLote(), 50);
+  assert.ok((await total()) - antes >= 50);
   const v = await verificarBitacora();
   assert.equal(v.integra, true, v.motivo);
   assert.equal(v.cabeza?.seq, v.total, "seq sin huecos: la cabeza es igual al total");
