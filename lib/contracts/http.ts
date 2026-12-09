@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { connection } from "next/server";
 import { ZodError } from "zod";
 import { apiError, ErrorDominio } from "./errores";
@@ -19,12 +20,15 @@ export function conErrores<C>(handler: (req: Request, ctx: C) => Promise<Respons
       }
       // La base negó la operación (sin DDL, bitácora de solo inserción): es un acceso denegado.
       // Drizzle envuelve el error del driver: el código de Postgres llega en "cause".
-      const origen = ((e as { cause?: unknown })?.cause ?? e) as { code?: unknown; message?: string };
+      const origen = ((e as { cause?: unknown })?.cause ?? e) as { code?: unknown };
       if (origen?.code === PERMISO_DENEGADO_BD) {
-        console.error(`base de datos: ${origen.message}`);
+        console.error("base de datos: permiso denegado (42501)");
         return apiError("ACCESO_DENEGADO", "La base de datos no permite esta operación");
       }
-      console.error(e);
+      // Sin mensaje ni payload: pueden llevar cédulas, placas o SQL.
+      console.error("Error interno en Route Handler", {
+        tipo: e instanceof Error ? e.name : typeof e,
+      });
       return apiError("ERROR_INTERNO", "Error inesperado");
     }
   };
@@ -32,6 +36,9 @@ export function conErrores<C>(handler: (req: Request, ctx: C) => Promise<Respons
 
 export const ok = (data: unknown, status = 200) => Response.json(data, { status });
 
-// En la demo todo sale de localhost: el script de pruebas envía x-forwarded-for.
-export const ipDe = (req: Request) =>
-  req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "127.0.0.1";
+// Solo usa X-Forwarded-For tras configurar un proxy que sobrescribe ese encabezado.
+export function ipDe(req: Request): string {
+  if (process.env.TRUSTED_PROXY !== "1") return "127.0.0.1";
+  const candidato = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return candidato && isIP(candidato) ? candidato : "127.0.0.1";
+}

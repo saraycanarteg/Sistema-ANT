@@ -10,7 +10,9 @@ RUN pnpm install --frozen-lockfile
 FROM base AS build
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-ENV NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_DEMO_FECHA=2026-06-15 NEXT_PUBLIC_USE_MOCKS=tramites,pagos,turnos,integracion,privacidad
+# Sin mocks ni fecha fija por defecto; la demo pasa NEXT_PUBLIC_DEMO_FECHA como build arg.
+ARG NEXT_PUBLIC_DEMO_FECHA=""
+ENV NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_USE_MOCKS=false NEXT_PUBLIC_DEMO_FECHA=${NEXT_PUBLIC_DEMO_FECHA}
 # public/ no está en el repo: se crea vacía para que el COPY de abajo no falle.
 RUN mkdir -p public && pnpm build
 

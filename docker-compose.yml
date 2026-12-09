@@ -11,7 +11,10 @@
 # en turnos y VAULT_KEY solo en auditoria, que son los únicos que firman QR o cifran datos.
 x-entorno: &entorno
   SESSION_SECRET: ${SESSION_SECRET:?falta en .env (ver .env.example)}
-  DEMO_FECHA: "2026-06-15"
+  # Fecha fija solo para la demo; con ANT_ENTORNO=produccion, hoy() la rechaza.
+  DEMO_FECHA: ${DEMO_FECHA:-2026-06-15}
+  ANT_ENTORNO: ${ANT_ENTORNO:-demo}
+  TRUSTED_PROXY: ${TRUSTED_PROXY:-0}
   MODO_INTEGRACION: legado
   TZ: America/Guayaquil
 
@@ -56,7 +59,10 @@ services:
 
   app:
     profiles: ["app"]
-    build: .
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_DEMO_FECHA: ${DEMO_FECHA:-2026-06-15}
     image: sistema-ant-app:local
     environment:
       <<: *entorno
@@ -82,7 +88,10 @@ services:
   # Sin DATABASE_URL: web solo sirve páginas y llama a los demás servicios.
   web:
     <<: *servicio
-    build: .
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_DEMO_FECHA: ${DEMO_FECHA:-2026-06-15}
     environment:
       <<: *entorno-servicio
       SERVICIO: web

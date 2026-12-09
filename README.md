@@ -19,6 +19,13 @@ pnpm db:reset   # borra y levanta PostgreSQL, aplica esquemas y carga datos
 pnpm dev        # http://localhost:3000  ·  prueba: http://localhost:3000/api/salud
 ```
 
+`DATABASE_URL` es el rol de ejecución sin DDL; `DATABASE_MIGRATION_URL` es el dueño de la
+base usado por `db:push` y las pruebas de integración de la bitácora, nunca por la app.
+`POSTGRES_PASSWORD` y `DB_PASSWORD_APP` son valores locales
+de demostración en `.env.example`; usa secretos fuera de Git en cualquier despliegue.
+`TRUSTED_PROXY=1` solo debe usarse cuando el proxy sobrescribe `X-Forwarded-For` y la app no
+es accesible directamente desde Internet.
+
 ## Comandos
 
 | Comando | Qué hace |
