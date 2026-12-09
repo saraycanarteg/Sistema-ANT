@@ -7,6 +7,7 @@ let n = 0;
 globalThis.fetch = (input, init = {}) => {
   n += 1;
   const headers = new Headers(init.headers);
-  headers.set("x-forwarded-for", `198.51.100.${(n % 250) + 1}`);
+  // Respeta la IP fija de las pruebas de ráfaga del verificador.
+  if (!headers.has("x-forwarded-for")) headers.set("x-forwarded-for", `198.51.100.${(n % 90) + 1}`);
   return original(input, { ...init, headers });
 };
