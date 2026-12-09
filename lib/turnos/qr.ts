@@ -1,7 +1,11 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { hoy } from "@/lib/contracts";
 
-const secreto = () => process.env.QR_SECRET ?? "demo-qr-secret-cambiar-00000000000000";
+const secreto = () => {
+  const valor = process.env.QR_SECRET;
+  if (!valor || valor.length < 32) throw new Error("QR_SECRET debe tener al menos 32 caracteres");
+  return valor;
+};
 
 export function firmarToken(turnoId: string, expiraEn: Date): string {
   const exp = Math.floor(expiraEn.getTime() / 1000);

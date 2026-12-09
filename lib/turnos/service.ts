@@ -22,6 +22,7 @@ import { db } from "@/lib/db";
 import { integracion } from "@/lib/integracion";
 import { pagos } from "@/lib/pagos";
 import { tramites } from "@/lib/tramites";
+import { verificarSolicitante } from "./autorizacion";
 import { firmarToken, hashToken, verificarToken } from "./qr";
 import { listaEspera, slots, turnosTabla } from "./schema";
 
@@ -416,6 +417,17 @@ async function compensarReserva(turnoId: string, slotId: string) {
         .where(eq(slots.id, slotId));
     }
   });
+}
+
+export async function autorizarTramite(tramiteId: string, cedula: string): Promise<void> {
+  const tramite = await tramites.get(tramiteId);
+  if (!tramite) throw new ErrorDominio("RECURSO_NO_ENCONTRADO", "Trámite no encontrado");
+  verificarSolicitante(tramite.cedulaSolicitante, cedula);
+}
+
+export async function autorizarTurno(id: string, cedula: string): Promise<void> {
+  const turno = await obtenerTurno(id);
+  await autorizarTramite(turno.tramiteId, cedula);
 }
 
 export async function getTurno(id: string): Promise<TurnoConQR> {
