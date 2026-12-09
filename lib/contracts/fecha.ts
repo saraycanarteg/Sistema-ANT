@@ -2,6 +2,10 @@
 // y conserva la hora real. En el navegador se usa NEXT_PUBLIC_DEMO_FECHA (mismo valor).
 export function hoy(): Date {
   const real = new Date();
+  if (process.env.NODE_ENV === "production" &&
+      (process.env.DEMO_FECHA || process.env.NEXT_PUBLIC_DEMO_FECHA)) {
+    throw new Error("DEMO_FECHA no está permitido en producción");
+  }
   const demo = process.env.DEMO_FECHA || process.env.NEXT_PUBLIC_DEMO_FECHA;
   if (!demo) return real;
   const [anio, mes, dia] = demo.split("-").map(Number);

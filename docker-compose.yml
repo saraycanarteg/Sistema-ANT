@@ -3,11 +3,11 @@ services:
     image: postgres:17
     environment:
       POSTGRES_USER: ant
-      POSTGRES_PASSWORD: ant
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
       POSTGRES_DB: ant
       TZ: America/Guayaquil
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -20,12 +20,12 @@ services:
     profiles: ["app"]
     build: .
     environment:
-      DATABASE_URL: postgres://ant:ant@db:5432/ant
-      SESSION_SECRET: demo-session-secret-cambiar-0000000000
-      QR_SECRET: demo-qr-secret-cambiar-00000000000000
-      VAULT_KEY: ZGVtby12YXVsdC1rZXktMzItYnl0ZXMtLTAwMDAwMDA=
-      DEMO_FECHA: "2026-06-15"
-      MODO_INTEGRACION: legado
+      DATABASE_URL: postgres://ant_app:${DB_PASSWORD_APP:?Define DB_PASSWORD_APP en .env}@db:5432/ant
+      SESSION_SECRET: ${SESSION_SECRET:?Define SESSION_SECRET en .env}
+      QR_SECRET: ${QR_SECRET:?Define QR_SECRET en .env}
+      VAULT_KEY: ${VAULT_KEY:?Define VAULT_KEY en .env}
+      TRUSTED_PROXY: ${TRUSTED_PROXY:-0}
+      MODO_INTEGRACION: ${MODO_INTEGRACION:-legado}
       TZ: America/Guayaquil
     ports:
       - "3000:3000"

@@ -8,6 +8,11 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: ci-postgres-secret
+      DB_PASSWORD_APP: ci-app-secret
+      DATABASE_MIGRATION_URL: postgres://ant:ci-postgres-secret@localhost:5434/ant
+      DATABASE_URL: postgres://ant_app:ci-app-secret@localhost:5434/ant
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
@@ -15,7 +20,46 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c8 # v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --audit-level=high
       - run: pnpm lint
       - run: pnpm typecheck
+      - name: Start PostgreSQL
+        run: docker compose up -d --wait db
+      - name: Apply schemas and SQL
+        run: pnpm db:push
+      - name: Seed database
+        run: pnpm db:seed
+      - name: Run tests
+        run: pnpm test
+      - name: Start application
+        env:
+          SESSION_SECRET: ci-session-secret-at-least-32-bytes-long
+          QR_SECRET: ci-qr-secret-at-least-32-bytes-long
+          VAULT_KEY: Y2ktdmF1bHQta2V5LTMyLWJ5dGVz
+        run: docker compose --profile app up -d --build --wait app
+      - name: Check route authorization
+        run: pnpm test:rutas
+      - name: Generate SBOM
+        run: pnpm run sbom
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cyclonedx-sbom
+          path: sbom.json
+      - name: Trivy filesystem scan
+        uses: aquasecurity/trivy-action@b6643a29fecd7f34b3597bc6acb0a98b03d33ff8 # 0.33.1
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: sarif
+          output: trivy-results.sarif
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+      - uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3
+        if: always()
+        with:
+          sarif_file: trivy-results.sarif
       - run: pnpm build

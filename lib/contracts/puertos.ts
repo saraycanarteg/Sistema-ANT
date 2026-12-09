@@ -26,7 +26,13 @@ export interface PuertoAudit {
   }): Promise<void>;
 }
 
-export type AccionVigilada = "otp" | "reserva" | "pago" | "consulta_historica";
+export type AccionVigilada =
+  | "otp"
+  | "reserva"
+  | "pago"
+  | "consulta_historica"
+  | "auth_verify"
+  | "privacidad_solicitud";
 
 export interface PuertoAntifraude {
   evaluar(i: {
