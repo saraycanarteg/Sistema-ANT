@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from "node:crypto";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { antifraude } from "@/lib/antifraude";
 import { audit } from "@/lib/audit";
@@ -253,7 +253,7 @@ async function registrarFalloVerifyAntifraude(
   cedulaConocida?: string,
 ): Promise<void> {
   const cedula = cedulaConocida ?? (Cedula.safeParse(identificador).success ? identificador : undefined);
-  const evalAnti = await antifraude.evaluar({ accion: "otp", ip, cedula });
+  const evalAnti = await antifraude.evaluar({ accion: "verificacion_otp", ip, cedula });
   if (!evalAnti.permitido) {
     throw new ErrorDominio("LIMITE_TASA_EXCEDIDO", "Demasiados intentos. Intenta nuevamente más tarde.");
   }
@@ -479,4 +479,47 @@ export async function revocarSesionesDeUsuario(
   });
 
   return { usuarioId: objetivo.id, revocadas, activo };
+}
+
+export interface CuentaPersonal {
+  id: string;
+  usuario: string;
+  nombre: string;
+  roles: Rol[];
+  sedeId: string | null;
+  activo: boolean;
+  bloqueadoHasta: string | null;
+  sesionesActivas: number;
+}
+
+// Cuentas del personal para el panel de contención (solo supervisor). Sin cédula ni clave.
+export async function listarPersonal(): Promise<CuentaPersonal[]> {
+  const activas = db
+    .select({ usuarioId: sesiones.usuarioId, total: sql<number>`count(*)::int`.as("total") })
+    .from(sesiones)
+    .where(and(isNull(sesiones.revocadaEn), gt(sesiones.expiraEn, new Date())))
+    .groupBy(sesiones.usuarioId)
+    .as("activas");
+  const filas = await db
+    .select({
+      id: usuarios.id,
+      usuario: usuarios.usuario,
+      nombre: usuarios.nombre,
+      roles: usuarios.roles,
+      sedeId: usuarios.sedeId,
+      activo: usuarios.activo,
+      bloqueadoHasta: usuarios.bloqueadoHasta,
+      sesionesActivas: activas.total,
+    })
+    .from(usuarios)
+    .leftJoin(activas, eq(activas.usuarioId, usuarios.id))
+    .where(isNotNull(usuarios.usuario))
+    .orderBy(asc(usuarios.usuario));
+  return filas.map((f) => ({
+    ...f,
+    usuario: f.usuario ?? "",
+    roles: f.roles as Rol[],
+    bloqueadoHasta: f.bloqueadoHasta?.toISOString() ?? null,
+    sesionesActivas: f.sesionesActivas ?? 0,
+  }));
 }
