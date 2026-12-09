@@ -14,10 +14,9 @@ jobs:
           fetch-depth: 0
       - name: Generate ephemeral secrets
         run: |
-          pg="$(openssl rand -hex 24)"
-          app="$(openssl rand -hex 24)"
-          for v in "$pg" "$app"; do echo "::add-mask::$v"; done
           {
+            pg="$(openssl rand -hex 24)"
+            app="$(openssl rand -hex 24)"
             echo "POSTGRES_PASSWORD=$pg"
             echo "DB_PASSWORD_APP=$app"
             for s in IDENTIDAD RTV TURNOS PAGOS TRAMITES AUDITORIA; do
@@ -29,7 +28,9 @@ jobs:
             echo "SESSION_SECRET=$(openssl rand -hex 32)"
             echo "QR_SECRET=$(openssl rand -hex 32)"
             echo "VAULT_KEY=$(openssl rand -base64 32)"
-          } >> "$GITHUB_ENV"
+          } > secretos.env
+          while IFS='=' read -r _ v; do echo "::add-mask::$v"; done < secretos.env
+          cat secretos.env >> "$GITHUB_ENV" && rm secretos.env
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
