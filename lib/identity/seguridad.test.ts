@@ -228,19 +228,22 @@ test("P2.1: la sesión se renueva solo en la segunda mitad del token y nunca pas
     expiraEn: new Date(ahora.getTime() + restanteMs),
   });
 
+  // Ventana corta de token (P2.1): como máximo 10 minutos en modo degradado.
+  assert.ok(SESSION_TTL_SECONDS <= 10 * 60);
+
   // Recién abierta: todavía no toca (sin escrituras ni eventos si el cliente insiste).
   assert.equal(calcularRenovacion(sesion(0, ttl), ahora), null);
   assert.equal(calcularRenovacion(sesion(min(1), ttl / 2 + 1000), ahora), null);
 
   // Segunda mitad: vuelve a durar un TTL completo desde ahora.
-  assert.deepEqual(calcularRenovacion(sesion(min(20), ttl - min(20)), ahora), new Date(ahora.getTime() + ttl));
+  assert.deepEqual(calcularRenovacion(sesion(ttl * 0.75, ttl * 0.25), ahora), new Date(ahora.getTime() + ttl));
 
   // Cerca del tope: se recorta a creadaEn + duración máxima.
-  const casiTope = sesion(tope - min(20), min(10));
+  const casiTope = sesion(tope - ttl * 0.6, ttl * 0.3);
   assert.deepEqual(calcularRenovacion(casiTope, ahora), new Date(casiTope.creadaEn.getTime() + tope));
 
   // En el tope o vencida: no se renueva; hay que ingresar otra vez.
-  assert.equal(calcularRenovacion(sesion(tope - min(5), min(5)), ahora), null);
+  assert.equal(calcularRenovacion(sesion(tope - ttl * 0.2, ttl * 0.2), ahora), null);
   assert.equal(calcularRenovacion(sesion(tope + min(1), -min(1)), ahora), null);
 });
 
