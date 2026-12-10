@@ -30,7 +30,6 @@ const CEDULA_PRUEBA = "1700000084";
 // Prefijo distinto en cada corrida: si una corrida anterior se cortó, sus placas no chocan.
 const PREFIJO = `Z${letra()}${letra()}`;
 
-const SLOTS_CREADOS: string[] = [];
 const TRAMITES_CREADOS: string[] = [];
 const PLACAS_CREADAS: string[] = [];
 const fallos: string[] = [];
@@ -54,7 +53,6 @@ async function crearSlot(fecha: string, hora: string, capacidad: number): Promis
     .insert(slots)
     .values({ id, sedeId: SEDE, servicio: SERVICIO, fecha, hora, capacidad, ocupados: 0 })
     .onConflictDoUpdate({ target: slots.id, set: { capacidad, ocupados: 0 } });
-  SLOTS_CREADOS.push(id);
   return id;
 }
 
