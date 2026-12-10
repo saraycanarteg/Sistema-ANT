@@ -7,7 +7,9 @@ import {
   type Tramite,
   type Vehiculo,
 } from "@/lib/contracts";
+import { excepciones } from "@/lib/excepciones";
 import {
+  anularMatriculaDeTramite,
   listarMatriculasPorPlaca,
   obtenerMatriculaPorId,
   obtenerMatriculaPorTramite,
@@ -85,6 +87,47 @@ export async function cerrarMatricula(
     await audit.emit({ tramiteId, tipo: "registro.cierre_pendiente", actor: operadorId });
     throw error;
   }
+}
+
+export const AnulacionSchema = z.object({
+  tramiteId: z.string().min(1),
+  motivo: z.string().trim().min(10, "Explica el motivo en al menos 10 caracteres").max(500),
+});
+
+// Cierre del ciclo correctivo (P1.6): conciliación abre la excepción anulacion_matricula, dos
+// supervisores distintos del solicitante la aprueban y aquí se ejecuta. Primero la matrícula
+// (idempotente) y después el trámite, así un reintento termina lo que quedó a medias.
+export async function anularMatricula(
+  tramiteId: string,
+  actorId: string,
+  motivo: string,
+): Promise<Matricula> {
+  const tramite = await tramites.get(tramiteId);
+  if (!tramite) throw new ErrorDominio("RECURSO_NO_ENCONTRADO", "Trámite no encontrado");
+  if (tramite.estado !== "matriculado") {
+    throw new ErrorDominio("TRANSICION_INVALIDA", "Solo se anula un trámite matriculado");
+  }
+  if (!(await excepciones.estaAprobada(tramiteId, "anulacion_matricula"))) {
+    throw new ErrorDominio(
+      "ACCESO_DENEGADO",
+      "La anulación necesita una excepción de anulación vigente aprobada por dos supervisores",
+    );
+  }
+
+  const matricula = await anularMatriculaDeTramite(tramiteId);
+  if (!matricula) {
+    throw new ErrorDominio("RECURSO_NO_ENCONTRADO", "El trámite no tiene matrícula emitida");
+  }
+  await tramites.setEstado(tramiteId, "anulado", actorId, motivo);
+  await audit.emit({
+    tramiteId,
+    tipo: "matricula.anulada",
+    actor: actorId,
+    datos: { numero: matricula.numero },
+    // El motivo es texto libre y puede traer datos personales: va cifrado, no en claro.
+    datosPersonales: { placa: tramite.placa, motivo },
+  });
+  return matricula;
 }
 
 export async function historicoPorPlaca(placa: string): Promise<Matricula[]> {

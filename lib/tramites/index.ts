@@ -13,6 +13,7 @@ import {
   type TramiteDetalle,
 } from "@/lib/contracts";
 import { obtenerMatriculaPorTramite } from "@/lib/integracion";
+import { turnos } from "@/lib/turnos";
 import { historialTramites, tramitesTabla } from "./schema";
 
 function filaATramite(fila: typeof tramitesTabla.$inferSelect): Tramite {
@@ -139,13 +140,15 @@ export async function obtenerDetalle(id: string): Promise<TramiteDetalle | null>
   const tramite = await obtenerTramite(id);
   if (!tramite) return null;
 
-  const [historial, matricula] = await Promise.all([
+  const [historial, matricula, turnoId] = await Promise.all([
     db
       .select()
       .from(historialTramites)
       .where(eq(historialTramites.tramiteId, id))
       .orderBy(asc(historialTramites.en)),
     obtenerMatriculaPorTramite(id),
+    // Si turnos no responde, el expediente se muestra igual, solo sin el enlace al turno.
+    turnos.turnoDe(id).catch(() => null),
   ]);
 
   return {
@@ -156,7 +159,8 @@ export async function obtenerDetalle(id: string): Promise<TramiteDetalle | null>
       actor: fila.actor,
       motivo: fila.motivo ?? undefined,
     })),
-    turnoId: null,
+    turnoId,
+    // Pagos no expone la orden por trámite en su puerto; el expediente no la usa.
     ordenId: null,
     matriculaId: matricula?.id ?? null,
   };

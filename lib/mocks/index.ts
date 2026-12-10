@@ -479,7 +479,7 @@ const RUTAS: [string, RegExp, Manejador][] = [
   }],
 ];
 
-export async function mockApi(metodo: "GET" | "POST", ruta: string, cuerpo?: unknown) {
+export async function mockApi(metodo: "GET" | "POST" | "PATCH", ruta: string, cuerpo?: unknown) {
   await esperar(250 + Math.random() * 350);
   const url = new URL(ruta, "https://mock.local");
   for (const [m, patron, manejar] of RUTAS) {

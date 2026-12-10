@@ -68,6 +68,7 @@ const REGLAS_API: readonly ReglaApi[] = [
   { match: (p, m) => p === "/api/excepciones" && m === "GET", roles: ["ventanilla", "supervisor", "auditor"] },
   { match: (p, m) => p === "/api/excepciones" && m === "POST", roles: ["ventanilla", "supervisor"] },
   { match: (p) => p === "/api/registro/cierre", roles: ["ventanilla", "supervisor"] },
+  { match: (p, m) => p === "/api/registro/anulacion" && m === "POST", roles: ["supervisor"] },
   { match: (p) => p.startsWith("/api/registro/historico/"), roles: ["ventanilla", "supervisor", "auditor"] },
   {
     match: (p, m) => /^\/api\/registro\/documento\/[^/]+$/.test(p) && m === "GET",

@@ -35,7 +35,7 @@ async function reflejarSesion(ruta: string, datos: unknown, fallo = false) {
 
 // Cliente único del frontend: toda respuesta de error trae { error: { codigo, mensaje } }.
 // Las rutas simuladas responden desde lib/mocks con las mismas formas, sin backend.
-export async function pedir<T>(metodo: "GET" | "POST", ruta: string, cuerpo?: unknown): Promise<T> {
+export async function pedir<T>(metodo: "GET" | "POST" | "PATCH", ruta: string, cuerpo?: unknown): Promise<T> {
   if (simulado(ruta)) {
     const { mockApi } = await import("@/lib/mocks");
     return (await mockApi(metodo, ruta, cuerpo)) as T;
