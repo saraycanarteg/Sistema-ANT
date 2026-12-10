@@ -15,6 +15,7 @@
     "test:modulos": "node --env-file-if-exists=.env --import tsx --test lib/antifraude/pruebas/antifraude.test.ts lib/privacidad/pruebas/privacidad.test.ts lib/pagos/integracion.test.ts lib/conciliacion/pruebas/anulacion.test.ts lib/integracion/pruebas/idempotencia.test.ts",
     "test:rutas": "node --env-file-if-exists=.env --import tsx lib/identity/verificar-rutas.ts",
     "concurrencia": "node --env-file-if-exists=.env --import tsx scripts/concurrencia.ts",
+    "demo:preparar": "node --env-file-if-exists=.env --import tsx scripts/demo/preparar.ts",
     "sbom": "pnpm dlx @cyclonedx/cdxgen@12.9.3 -t pnpm -o sbom.json .",
     "db:up": "docker compose up -d --wait db",
     "db:push": "drizzle-kit push && node --env-file-if-exists=.env --import tsx scripts/db/sql.ts && pnpm db:roles",
