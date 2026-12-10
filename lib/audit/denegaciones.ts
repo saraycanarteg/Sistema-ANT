@@ -62,11 +62,13 @@ export function crearAgrupador(opciones: {
 
   // Ni un fallo síncrono ni una promesa rechazada de la auditoría salen de aquí.
   const emitir = (e: Parameters<PuertoAudit["emit"]>[0]) => {
+    let pendiente: Promise<void>;
     try {
-      Promise.resolve(opciones.emitir(e)).catch(() => {});
+      pendiente = Promise.resolve(opciones.emitir(e));
     } catch {
-      // la auditoría no disponible no debe tumbar la respuesta 401/403
+      return; // la auditoría no disponible no debe tumbar la respuesta 401/403
     }
+    pendiente.catch(() => {});
   };
 
   const cerrar = (clave: string, v: Ventana) => {
