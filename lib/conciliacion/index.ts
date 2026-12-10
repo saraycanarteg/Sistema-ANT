@@ -35,6 +35,8 @@ export interface Conciliacion {
   totales: { turnos: number; atenciones: number; pagos: number; matriculas: number };
   porSede: { sedeId: string; turnos: number; atendidos: number }[];
   diferencias: Diferencia[];
+  // Tickets de anulación ya abiertos, por "tipo:tramiteId" (solo con datos reales).
+  anulaciones?: Record<string, string>;
 }
 
 // Lo que la conciliación necesita de otros módulos. Las listas del día dan los

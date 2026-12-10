@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Download, Link2, Link2Off, RefreshCw, ShieldAlert } from "lucide-react";
+import { Download, Link2, Link2Off, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
 import { Aviso } from "@/components/app/Aviso";
 import { Boton } from "@/components/app/Boton";
 import { Dialogo } from "@/components/app/Dialogo";
@@ -16,15 +16,15 @@ const DEMO = Boolean(process.env.NEXT_PUBLIC_DEMO_FECHA);
 export function Cadena({ v, recargar }: { v: Verificacion | null; recargar: () => Promise<void> }) {
   const [confirmar, setConfirmar] = useState(false);
   const [alterando, setAlterando] = useState(false);
-  const [resultado, setResultado] = useState<string | null>(null);
+  const [resultado, setResultado] = useState<{ bloqueado: boolean; mensaje: string } | null>(null);
   const [error, setError] = useState<ErrorApi | null>(null);
 
   async function alterar() {
     setAlterando(true);
     setError(null);
     try {
-      const r = await pedir<{ seqAlterado: number; mensaje: string }>("POST", "/api/auditoria/demo/alterar", {});
-      setResultado(r.mensaje);
+      const r = await pedir<{ bloqueado: boolean; mensaje: string }>("POST", "/api/auditoria/demo/alterar", {});
+      setResultado({ bloqueado: r.bloqueado, mensaje: r.mensaje });
       await recargar();
     } catch (e) {
       setError(aErrorApi(e));
@@ -78,22 +78,34 @@ export function Cadena({ v, recargar }: { v: Verificacion | null; recargar: () =
       </Tarjeta>
 
       {DEMO && (
-        <Tarjeta titulo="Demo: un administrador altera la base" icono={<ShieldAlert />}>
+        <Tarjeta titulo="Demo: alguien toma el servidor e intenta alterar la bitácora" icono={<ShieldAlert />}>
           <p className="text-sm text-texto-suave">
-            Simula a alguien con acceso directo a PostgreSQL que apaga el trigger de solo inserción, cambia un evento y lo vuelve a encender para no dejar huella. La
-            verificación lo descubre igual. Para repetir la demo con la cadena limpia: <code className="rounded bg-realce px-1">pnpm db:reset</code>.
+            La app intenta apagar el trigger de solo inserción, cambiar un evento y volver a encenderlo. Como entra a la base con un rol mínimo, que no es dueño de las
+            tablas, PostgreSQL lo rechaza y el intento queda registrado. Solo un DBA con la clave del dueño podría hacerlo{" "}
+            (<code className="rounded bg-realce px-1">pnpm db:alterar-bitacora</code>) y, aun así, la verificación de la cadena lo descubre. Para volver a una cadena
+            limpia: <code className="rounded bg-realce px-1">pnpm db:reset</code>.
           </p>
-          {resultado && <p className="mt-3 text-sm font-semibold">{resultado}</p>}
+          {resultado && (
+            <div className="mt-3">
+              <Aviso
+                tono={resultado.bloqueado ? "exito" : "error"}
+                titulo={resultado.bloqueado ? "La base bloqueó la alteración" : "La app pudo alterar la bitácora"}
+                icono={resultado.bloqueado ? <ShieldCheck /> : <ShieldAlert />}
+              >
+                {resultado.mensaje}
+              </Aviso>
+            </div>
+          )}
           {error && <p className="mt-3 text-sm font-semibold text-rojo">{error.message}</p>}
           <Boton variante="peligro" className="mt-4" onClick={() => setConfirmar(true)}>
-            <ShieldAlert /> Alterar un evento
+            <ShieldAlert /> Intentar alterar como la app
           </Boton>
         </Tarjeta>
       )}
 
       <Dialogo
         abierto={confirmar}
-        titulo="¿Alterar un evento de la bitácora?"
+        titulo="¿Intentar alterar la bitácora?"
         alCerrar={() => setConfirmar(false)}
         pie={
           <>
@@ -101,13 +113,14 @@ export function Cadena({ v, recargar }: { v: Verificacion | null; recargar: () =
               Cancelar
             </Boton>
             <Boton variante="peligro" cargando={alterando} onClick={() => void alterar()}>
-              Sí, alterar
+              Sí, intentarlo
             </Boton>
           </>
         }
       >
         <p className="text-sm">
-          Se cambiará el actor de un evento del medio de la cadena con el trigger apagado. La cadena quedará rota hasta el próximo <code>pnpm db:reset</code>.
+          La app intentará apagar el trigger y cambiar el actor de un evento del medio de la cadena. Con el rol mínimo la base lo rechaza y el intento queda en la
+          bitácora como un evento nuevo.
         </p>
       </Dialogo>
     </div>
