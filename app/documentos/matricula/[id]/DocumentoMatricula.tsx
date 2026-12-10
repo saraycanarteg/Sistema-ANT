@@ -73,11 +73,12 @@ export function DocumentoMatricula() {
   }
 
   const { matricula, vehiculo, tramite } = carga.datos;
-  const municipio = vehiculo
-    ? MUNICIPIOS[vehiculo.municipioId].nombre
-    : tramite
-      ? MUNICIPIOS[tramite.municipioId].nombre
-      : "—";
+  let municipio = "—";
+  if (vehiculo) {
+    municipio = MUNICIPIOS[vehiculo.municipioId].nombre;
+  } else if (tramite) {
+    municipio = MUNICIPIOS[tramite.municipioId].nombre;
+  }
   const vigente = matricula.estado === "vigente";
 
   return (

@@ -34,7 +34,13 @@ function filaAMatricula(fila: typeof matriculas.$inferSelect): Matricula {
 }
 
 function esErrorUnicidad(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "23505";
+  if (typeof error !== "object" || error === null) return false;
+  const err = error as { code?: unknown; cause?: unknown };
+  const cause =
+    typeof err.cause === "object" && err.cause !== null
+      ? (err.cause as { code?: unknown })
+      : null;
+  return err.code === "23505" || cause?.code === "23505";
 }
 
 async function emitirMatricula(tramite: Tramite): Promise<Matricula> {
@@ -190,6 +196,106 @@ export async function solicitarCierre(tramite: Tramite, operadorId: string): Pro
   }
 }
 
+function esFalloTransitorio(error: unknown): boolean {
+  return (
+    error instanceof ErrorDominio &&
+    (error.codigo === "SUIT_NO_DISPONIBLE" || error.codigo === "SERVICIO_NO_DISPONIBLE")
+  );
+}
+
+async function procesarFilaOutbox(
+  fila: typeof outboxIntegracion.$inferSelect,
+  actorId: string,
+): Promise<boolean> {
+  try {
+    const tramite = await tramites.get(fila.tramiteId);
+    if (!tramite) {
+      await db
+        .update(outboxIntegracion)
+        .set({
+          estado: "error",
+          actualizadoEn: hoy(),
+          intentos: sql`${outboxIntegracion.intentos} + 1`,
+        })
+        .where(and(eq(outboxIntegracion.id, fila.id), eq(outboxIntegracion.estado, "pendiente")));
+      await audit.emit({
+        tramiteId: fila.tramiteId,
+        tipo: "integracion.error",
+        actor: actorId,
+        datos: { codigo: "RECURSO_NO_ENCONTRADO" },
+      });
+      return false;
+    }
+
+    if (tramite.estado === "cierre_solicitado") {
+      const matricula = await puertoRegistral().cerrar({ tramite, operadorId: actorId });
+      await tramites.setEstado(
+        tramite.id,
+        "matriculado",
+        actorId,
+        "Cierre procesado desde cola de integración",
+      );
+      await audit.emit({
+        tramiteId: tramite.id,
+        tipo: "matricula.emitida",
+        actor: actorId,
+        datos: { numero: matricula.numero, modo: modoActual(), desdeOutbox: true },
+        datosPersonales: { placa: tramite.placa },
+      });
+      await audit.emit({
+        tramiteId: tramite.id,
+        tipo: "registro.cierre_completado",
+        actor: actorId,
+      });
+    }
+
+    const [actualizada] = await db
+      .update(outboxIntegracion)
+      .set({
+        estado: "procesado",
+        actualizadoEn: hoy(),
+        intentos: sql`${outboxIntegracion.intentos} + 1`,
+      })
+      .where(and(eq(outboxIntegracion.id, fila.id), eq(outboxIntegracion.estado, "pendiente")))
+      .returning({ id: outboxIntegracion.id });
+
+    if (actualizada) {
+      await audit.emit({ tramiteId: fila.tramiteId, tipo: "integracion.procesada", actor: actorId });
+      return true;
+    }
+    return false;
+  } catch (error) {
+    if (esFalloTransitorio(error)) {
+      await db
+        .update(outboxIntegracion)
+        .set({
+          actualizadoEn: hoy(),
+          intentos: sql`${outboxIntegracion.intentos} + 1`,
+        })
+        .where(and(eq(outboxIntegracion.id, fila.id), eq(outboxIntegracion.estado, "pendiente")));
+      throw error;
+    }
+
+    await db
+      .update(outboxIntegracion)
+      .set({
+        estado: "error",
+        actualizadoEn: hoy(),
+        intentos: sql`${outboxIntegracion.intentos} + 1`,
+      })
+      .where(and(eq(outboxIntegracion.id, fila.id), eq(outboxIntegracion.estado, "pendiente")));
+    await audit.emit({
+      tramiteId: fila.tramiteId,
+      tipo: "integracion.error",
+      actor: actorId,
+      datos: {
+        codigo: error instanceof ErrorDominio ? error.codigo : "ERROR_INTERNO",
+      },
+    });
+    return false;
+  }
+}
+
 export async function procesarPendientes(actorId: string): Promise<number> {
   if (modoActual() === "legado" && estadoMemoria.legadoCaido) {
     throw new ErrorDominio("SUIT_NO_DISPONIBLE", "El registro nacional legado SUIT no está disponible");
@@ -203,65 +309,8 @@ export async function procesarPendientes(actorId: string): Promise<number> {
 
   let procesados = 0;
   for (const fila of pendientes) {
-    try {
-      const tramite = await tramites.get(fila.tramiteId);
-      if (!tramite) {
-        await db
-          .update(outboxIntegracion)
-          .set({
-            estado: "error",
-            actualizadoEn: hoy(),
-            intentos: sql`${outboxIntegracion.intentos} + 1`,
-          })
-          .where(and(eq(outboxIntegracion.id, fila.id), eq(outboxIntegracion.estado, "pendiente")));
-        continue;
-      }
-
-      if (tramite.estado === "cierre_solicitado") {
-        const matricula = await puertoRegistral().cerrar({ tramite, operadorId: actorId });
-        await tramites.setEstado(
-          tramite.id,
-          "matriculado",
-          actorId,
-          "Cierre procesado desde cola de integración",
-        );
-        await audit.emit({
-          tramiteId: tramite.id,
-          tipo: "matricula.emitida",
-          actor: actorId,
-          datos: { numero: matricula.numero, modo: modoActual(), desdeOutbox: true },
-          datosPersonales: { placa: tramite.placa },
-        });
-        await audit.emit({
-          tramiteId: tramite.id,
-          tipo: "registro.cierre_completado",
-          actor: actorId,
-        });
-      }
-
-      const [actualizada] = await db
-        .update(outboxIntegracion)
-        .set({
-          estado: "procesado",
-          actualizadoEn: hoy(),
-          intentos: sql`${outboxIntegracion.intentos} + 1`,
-        })
-        .where(and(eq(outboxIntegracion.id, fila.id), eq(outboxIntegracion.estado, "pendiente")))
-        .returning({ id: outboxIntegracion.id });
-
-      if (actualizada) {
-        await audit.emit({ tramiteId: fila.tramiteId, tipo: "integracion.procesada", actor: actorId });
-        procesados++;
-      }
-    } catch (error) {
-      await db
-        .update(outboxIntegracion)
-        .set({
-          actualizadoEn: hoy(),
-          intentos: sql`${outboxIntegracion.intentos} + 1`,
-        })
-        .where(and(eq(outboxIntegracion.id, fila.id), eq(outboxIntegracion.estado, "pendiente")));
-      throw error;
+    if (await procesarFilaOutbox(fila, actorId)) {
+      procesados++;
     }
   }
   return procesados;
