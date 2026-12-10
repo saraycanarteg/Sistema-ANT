@@ -23,7 +23,7 @@ import {
   formatoFecha,
   Tarjeta,
 } from "@/components/app/Pagina";
-import { ErrorApi } from "@/lib/api";
+import { api } from "@/lib/api";
 import { useCarga } from "@/lib/api/useCarga";
 import {
   MUNICIPIOS,
@@ -39,17 +39,7 @@ interface DocumentoMatriculaRespuesta {
 }
 
 async function cargarDocumento(id: string): Promise<DocumentoMatriculaRespuesta> {
-  const res = await fetch(`/api/registro/documento/${encodeURIComponent(id)}`);
-  const datos = await res.json().catch(() => null);
-  if (!res.ok) {
-    const error = datos?.error;
-    throw new ErrorApi(
-      error?.codigo ?? "ERROR_INTERNO",
-      error?.mensaje ?? "No se pudo cargar el documento de matrícula",
-      res.status,
-    );
-  }
-  return datos as DocumentoMatriculaRespuesta;
+  return api.registro.documento(id);
 }
 
 export function DocumentoMatricula() {

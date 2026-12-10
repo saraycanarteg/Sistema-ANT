@@ -2,6 +2,7 @@ import type {
   Calendario,
   CrearTramite,
   EstadoIntegracion,
+  Matricula,
   OrdenConItems,
   OtpEnviado,
   PosicionEspera,
@@ -19,6 +20,7 @@ import type {
   TramiteDetalle,
   Turno,
   TurnoConQR,
+  Vehiculo,
   VerificarOtp,
 } from "@/lib/contracts";
 import { pedir } from "./cliente";
@@ -62,6 +64,22 @@ export const api = {
     listaEspera: (tramiteId: string, sedeId: string, fecha: string, servicio: Servicio) =>
       pedir<PosicionEspera>("POST", `/api/turnos/${tramiteId}/lista-espera`, { sedeId, fecha, servicio }),
     tablero: () => pedir<Tablero>("GET", "/api/turnos/tablero"),
+  },
+  registro: {
+    // Ventanilla: los exentos de RTV envían también el token QR del turno de ventanilla.
+    cerrar: (tramiteId: string, token?: string) =>
+      pedir<Matricula>("POST", "/api/registro/cierre", token ? { tramiteId, token } : { tramiteId }),
+    // Acepta el id de la matrícula o el del trámite.
+    documento: (id: string) =>
+      pedir<{ matricula: Matricula; vehiculo: Vehiculo | null; tramite: Tramite | null }>(
+        "GET",
+        `/api/registro/documento/${encodeURIComponent(id)}`,
+      ),
+    historico: (placa: string) =>
+      pedir<{ items: Matricula[] }>("GET", `/api/registro/historico/${encodeURIComponent(placa)}`),
+    // Solo supervisor con MFA y con la excepción anulacion_matricula aprobada por dos personas.
+    anular: (tramiteId: string, motivo: string) =>
+      pedir<Matricula>("POST", "/api/registro/anulacion", { tramiteId, motivo }),
   },
   integracion: {
     estado: () => pedir<EstadoIntegracion>("GET", "/api/integracion/estado"),

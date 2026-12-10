@@ -7,22 +7,8 @@ import { Boton, BotonEnlace } from "@/components/app/Boton";
 import { Campo } from "@/components/app/Campo";
 import { EstadoInsignia } from "@/components/app/Insignia";
 import { useNotificar } from "@/components/app/Notificaciones";
-import { aErrorApi, ErrorApi } from "@/lib/api";
+import { aErrorApi, api, type ErrorApi } from "@/lib/api";
 import type { TramiteDetalle, Matricula } from "@/lib/contracts";
-
-async function pedir<T>(ruta: string, metodo = "GET", cuerpo?: unknown): Promise<T> {
-  const res = await fetch(ruta, {
-    method: metodo,
-    headers: cuerpo ? { "Content-Type": "application/json" } : undefined,
-    body: cuerpo ? JSON.stringify(cuerpo) : undefined,
-  });
-  const datos = await res.json().catch(() => null);
-  if (!res.ok) {
-    const error = datos?.error;
-    throw new ErrorApi(error?.codigo ?? "ERROR_INTERNO", error?.mensaje ?? "Error inesperado", res.status);
-  }
-  return datos as T;
-}
 
 export default function VentanillaPage() {
   const [tramiteId, setTramiteId] = useState("");
@@ -39,7 +25,7 @@ export default function VentanillaPage() {
     setMatricula(null);
     setTokenQr("");
     try {
-      setTramite(await pedir<TramiteDetalle>(`/api/tramites/${encodeURIComponent(tramiteId.trim())}`));
+      setTramite(await api.tramites.get(encodeURIComponent(tramiteId.trim())));
     } catch (e) {
       setError(aErrorApi(e));
     } finally {
@@ -52,14 +38,11 @@ export default function VentanillaPage() {
     setCargando(true);
     setError(null);
     try {
-      const cuerpo =
-        tramite.estado === "turno_reservado"
-          ? { tramiteId: tramite.id, token: tokenQr.trim() || undefined }
-          : { tramiteId: tramite.id };
-      const creada = await pedir<Matricula>("/api/registro/cierre", "POST", cuerpo);
+      const token = tramite.estado === "turno_reservado" ? tokenQr.trim() || undefined : undefined;
+      const creada = await api.registro.cerrar(tramite.id, token);
       setMatricula(creada);
       setTokenQr("");
-      setTramite(await pedir<TramiteDetalle>(`/api/tramites/${tramite.id}`));
+      setTramite(await api.tramites.get(tramite.id));
       notificar(`Cierre registrado: matrícula ${creada.numero}`, "exito");
     } catch (e) {
       setError(aErrorApi(e));

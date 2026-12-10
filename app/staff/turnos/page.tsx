@@ -13,17 +13,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { pedir } from "@/lib/api/cliente";
 import { SEDES, hoyISO, type Turno } from "@/lib/contracts";
-
-async function pedir<T>(ruta: string): Promise<T> {
-  const res = await fetch(ruta);
-  const datos = await res.json().catch(() => null);
-  if (!res.ok) {
-    const mensaje = (datos as { error?: { mensaje?: string } } | null)?.error?.mensaje;
-    throw new Error(mensaje ?? "No se pudo cargar la información");
-  }
-  return datos as T;
-}
 
 interface FilaTablero {
   sedeId: string;
@@ -89,21 +80,12 @@ function EditorCapacidad({
     setGuardando(true);
     setError(null);
     try {
-      const res = await fetch("/api/turnos/capacidad", {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          sedeId: fila.sedeId,
-          fecha,
-          servicio: fila.servicio,
-          capacidad: Number(valor),
-        }),
+      await pedir("PATCH", "/api/turnos/capacidad", {
+        sedeId: fila.sedeId,
+        fecha,
+        servicio: fila.servicio,
+        capacidad: Number(valor),
       });
-      const datos = await res.json().catch(() => null);
-      if (!res.ok) {
-        const mensaje = (datos as { error?: { mensaje?: string } } | null)?.error?.mensaje;
-        throw new Error(mensaje ?? "No se pudo actualizar la capacidad");
-      }
       onGuardado();
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo actualizar la capacidad");
@@ -151,8 +133,8 @@ export default function TurnosYSedes() {
     setError(null);
     try {
       const [resumen, turnos] = await Promise.all([
-        pedir<Tablero>("/api/turnos/tablero"),
-        pedir<{ fecha: string; items: TurnoDelDia[] }>("/api/turnos/del-dia"),
+        pedir<Tablero>("GET", "/api/turnos/tablero"),
+        pedir<{ fecha: string; items: TurnoDelDia[] }>("GET", "/api/turnos/del-dia"),
       ]);
       setTablero(resumen);
       setDia(turnos);
@@ -169,8 +151,8 @@ export default function TurnosYSedes() {
     const iniciar = async () => {
       try {
         const [resumen, turnos] = await Promise.all([
-          pedir<Tablero>("/api/turnos/tablero"),
-          pedir<{ fecha: string; items: TurnoDelDia[] }>("/api/turnos/del-dia"),
+          pedir<Tablero>("GET", "/api/turnos/tablero"),
+          pedir<{ fecha: string; items: TurnoDelDia[] }>("GET", "/api/turnos/del-dia"),
         ]);
         if (!activo) return;
         setTablero(resumen);
