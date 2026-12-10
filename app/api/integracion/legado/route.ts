@@ -6,9 +6,9 @@ import { integracion, setLegadoCaido } from "@/lib/integracion";
 const ConfiguracionLegado = z.object({ caido: z.boolean() });
 
 export const POST = conErrores(async (req) => {
-  await identity.requireSession(req, ["supervisor"]);
+  const sesion = await identity.requireSession(req, ["supervisor"]);
   const body = await req.json().catch(() => null);
   const input = ConfiguracionLegado.parse(body);
-  await setLegadoCaido(input.caido);
+  await setLegadoCaido(input.caido, sesion.usuarioId);
   return ok(await integracion.estado());
 });
