@@ -63,15 +63,25 @@ async function horarioDeHoy(tramiteId: string): Promise<string> {
   return id;
 }
 
+const SITUACION = { en_mes: "en su mes", adelantado: "adelantada", atrasado: "atrasada" } as const;
+
 async function prevalidado(placa: string, c: Ciudadano, esperado: EstadoTramite): Promise<string> {
   const t = await tramites.crear({ placa, tipo: "renovacion", cedulaSolicitante: c.cedula });
-  await pagos.prevalidar(t.id);
+  const p = await pagos.prevalidar(t.id);
   const estado = (await tramites.get(t.id))?.estado;
   if (estado !== esperado) {
     throw new Error(`${placa} quedó en "${estado}" tras la prevalidación; se esperaba "${esperado}" (¿una fuente sigue caída?)`);
   }
+  // El calendario depende de DEMO_FECHA: en diciembre ninguna placa está en su mes (0 = noviembre).
+  const cal = await pagos.calendario(placa);
+  const total = p.items.filter((i) => i.estado === "pendiente" && i.valorUsd > 0).reduce((a, i) => a + i.valorUsd, 0);
+  calendario.push(
+    `  ${placa}  ${SITUACION[cal.situacion]}${cal.multaRezagoUsd ? ` (multa de calendarización USD ${cal.multaRezagoUsd})` : ""} · por pagar USD ${total}`,
+  );
   return t.id;
 }
+
+const calendario: string[] = [];
 
 async function hastaTurno(placa: string, c: Ciudadano): Promise<{ tramiteId: string; turno: TurnoConQR }> {
   const sesion = sesionDe(c);
@@ -146,6 +156,9 @@ Listo. Copia esto en la nota de la presentación:
   PDD-4008 (Ana)   ${sinPagar}   → /tramite/${sinPagar}/turno
 
   Kenned: alertas en Auditoría › Alertas y la solicitud de Bruno en Privacidad.
+
+Calendario del ${hoyISO()} (lo que verá cada placa al prevalidar):
+${calendario.join("\n")}
 
 PDE-5005 y PDB-2003 se crean en vivo. No ensayen sobre estos datos: el ensayo los consume.
 Para repetir: pnpm db:reset (o reiniciar pnpm demo) y otra vez pnpm demo:preparar.`);
