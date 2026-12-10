@@ -6,7 +6,15 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # Las versiones mayores (TypeScript 7, @types/node fuera de Node 22…) rompen el build o
+    # cambian el entorno: se actualizan a mano. Las alertas de seguridad siguen llegando.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

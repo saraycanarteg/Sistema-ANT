@@ -44,6 +44,9 @@ x-canal-otp: &canal-otp
 x-entorno-servicio: &entorno-servicio
   <<: *entorno
   SERVICIO_TOKEN: ${SERVICIO_TOKEN:?falta en .env (ver .env.example)}
+  # Detrás del gateway: nginx reemplaza X-Forwarded-For y ningún servicio publica puertos, así
+  # que la IP del encabezado es la real. Sin esto el antifraude ve a todos como 127.0.0.1.
+  TRUSTED_PROXY: "1"
 
 services:
   db:
