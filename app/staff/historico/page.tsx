@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { History, Search } from "lucide-react";
+import { FileText, History, Search } from "lucide-react";
 import { EncabezadoPagina, Tarjeta, Dato, AvisoError, Vacio } from "@/components/app/Pagina";
-import { Boton } from "@/components/app/Boton";
+import { Boton, BotonEnlace } from "@/components/app/Boton";
 import { Campo } from "@/components/app/Campo";
 import { aErrorApi, ErrorApi } from "@/lib/api";
 import type { Matricula } from "@/lib/contracts";
@@ -52,7 +52,15 @@ export default function HistoricoPage() {
       )}
 
       {items.map((matricula) => (
-        <Tarjeta key={matricula.id} titulo={matricula.numero}>
+        <Tarjeta
+          key={matricula.id}
+          titulo={matricula.numero}
+          accion={
+            <BotonEnlace href={`/documentos/matricula/${matricula.id}`} variante="contorno">
+              <FileText /> Documento
+            </BotonEnlace>
+          }
+        >
           <dl>
             <Dato etiqueta="Placa" valor={matricula.placa} mono />
             <Dato etiqueta="Trámite" valor={matricula.tramiteId} mono />

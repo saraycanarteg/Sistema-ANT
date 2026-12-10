@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Stamp, Search, RefreshCw } from "lucide-react";
+import { Stamp, Search, RefreshCw, FileText } from "lucide-react";
 import { EncabezadoPagina, Tarjeta, Dato, AvisoError, Cargando } from "@/components/app/Pagina";
-import { Boton } from "@/components/app/Boton";
+import { Boton, BotonEnlace } from "@/components/app/Boton";
 import { Campo } from "@/components/app/Campo";
 import { EstadoInsignia } from "@/components/app/Insignia";
 import { useNotificar } from "@/components/app/Notificaciones";
@@ -26,6 +26,7 @@ async function pedir<T>(ruta: string, metodo = "GET", cuerpo?: unknown): Promise
 
 export default function VentanillaPage() {
   const [tramiteId, setTramiteId] = useState("");
+  const [tokenQr, setTokenQr] = useState("");
   const [tramite, setTramite] = useState<TramiteDetalle | null>(null);
   const [matricula, setMatricula] = useState<Matricula | null>(null);
   const [cargando, setCargando] = useState(false);
@@ -36,6 +37,7 @@ export default function VentanillaPage() {
     setCargando(true);
     setError(null);
     setMatricula(null);
+    setTokenQr("");
     try {
       setTramite(await pedir<TramiteDetalle>(`/api/tramites/${encodeURIComponent(tramiteId.trim())}`));
     } catch (e) {
@@ -50,8 +52,13 @@ export default function VentanillaPage() {
     setCargando(true);
     setError(null);
     try {
-      const creada = await pedir<Matricula>("/api/registro/cierre", "POST", { tramiteId: tramite.id });
+      const cuerpo =
+        tramite.estado === "turno_reservado"
+          ? { tramiteId: tramite.id, token: tokenQr.trim() || undefined }
+          : { tramiteId: tramite.id };
+      const creada = await pedir<Matricula>("/api/registro/cierre", "POST", cuerpo);
       setMatricula(creada);
+      setTokenQr("");
       setTramite(await pedir<TramiteDetalle>(`/api/tramites/${tramite.id}`));
       notificar(`Cierre registrado: matrícula ${creada.numero}`, "exito");
     } catch (e) {
@@ -60,6 +67,8 @@ export default function VentanillaPage() {
       setCargando(false);
     }
   }
+
+  const documentoId = matricula?.id ?? tramite?.matriculaId ?? null;
 
   return (
     <main className="space-y-6">
@@ -97,8 +106,18 @@ export default function VentanillaPage() {
 
           <Tarjeta titulo="Acción" accion={<RefreshCw className="size-4 text-texto-suave" />}>
             <p className="mb-4 text-sm text-texto-suave">
-              Solo se puede cerrar desde RTV aprobada o desde un turno reservado para vehículos exentos.
+              Solo se puede cerrar desde RTV aprobada o desde un turno reservado de ventanilla para vehículos exentos.
             </p>
+            {tramite.estado === "turno_reservado" && (
+              <div className="mb-4">
+                <Campo
+                  etiqueta="Token QR de ventanilla"
+                  value={tokenQr}
+                  onChange={(e) => setTokenQr(e.target.value)}
+                  placeholder="Pega el token QR del turno"
+                />
+              </div>
+            )}
             <Boton type="button" onClick={() => void cerrar()} cargando={cargando}>
               <Stamp /> Solicitar cierre
             </Boton>
@@ -106,6 +125,13 @@ export default function VentanillaPage() {
               <div className="mt-5 rounded-lg border border-borde bg-superficie p-4">
                 <Dato etiqueta="Matrícula" valor={matricula.numero} mono />
                 <Dato etiqueta="Vigencia" valor={matricula.vigenteHasta} mono />
+              </div>
+            )}
+            {documentoId && (
+              <div className="mt-4">
+                <BotonEnlace href={`/documentos/matricula/${documentoId}`} variante="contorno" className="w-full">
+                  <FileText /> Ver documento de matrícula
+                </BotonEnlace>
               </div>
             )}
           </Tarjeta>

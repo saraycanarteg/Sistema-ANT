@@ -11,6 +11,7 @@ import {
   type Tramite,
   type TramiteDetalle,
 } from "@/lib/contracts";
+import { obtenerMatriculaPorTramite } from "@/lib/integracion";
 import { historialTramites, tramitesTabla } from "./schema";
 
 function filaATramite(fila: typeof tramitesTabla.$inferSelect): Tramite {
@@ -137,11 +138,14 @@ export async function obtenerDetalle(id: string): Promise<TramiteDetalle | null>
   const tramite = await obtenerTramite(id);
   if (!tramite) return null;
 
-  const historial = await db
-    .select()
-    .from(historialTramites)
-    .where(eq(historialTramites.tramiteId, id))
-    .orderBy(asc(historialTramites.en));
+  const [historial, matricula] = await Promise.all([
+    db
+      .select()
+      .from(historialTramites)
+      .where(eq(historialTramites.tramiteId, id))
+      .orderBy(asc(historialTramites.en)),
+    obtenerMatriculaPorTramite(id),
+  ]);
 
   return {
     ...tramite,
@@ -153,6 +157,6 @@ export async function obtenerDetalle(id: string): Promise<TramiteDetalle | null>
     })),
     turnoId: null,
     ordenId: null,
-    matriculaId: null,
+    matriculaId: matricula?.id ?? null,
   };
 }
