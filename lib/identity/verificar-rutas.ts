@@ -392,7 +392,7 @@ async function main() {
   //     y la IP solo aparece como referencia de la bóveda, nunca en claro.
   const letras = (n: number) => [...String(n)].map((d) => "abcdefghij"[Number(d)]).join("");
   // Solo letras: un segmento con dígitos lo normaliza el agrupador a ":id".
-  const token = Array.from({ length: 8 }, () => String.fromCharCode(97 + randomInt(26))).join("");
+  const token = Array.from({ length: 8 }, () => String.fromCodePoint(97 + randomInt(26))).join("");
   const ipEscaneo = `198.51.100.${randomInt(100, 200)}`;
   // /api/auth/me sin sesión (lo llama el cliente en cada página) no se registra: si lo hiciera,
   // abriría la ventana de esta IP y las rutas del escaneo ya no dejarían su evento.
@@ -405,7 +405,7 @@ async function main() {
   );
   assert.deepEqual(
     respuestasEscaneo.map((r) => r.status),
-    Array(20).fill(401),
+    new Array(20).fill(401),
     "Un escaneo sin sesión debe recibir 401 en todas las rutas",
   );
   type EventoBitacora = { tipo: string; datos: { ruta?: string; _boveda?: { ip?: string } } };
