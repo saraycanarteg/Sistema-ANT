@@ -53,7 +53,6 @@ export default function VentanillaPage() {
       if (actual?.estado === "cierre_solicitado") {
         setTokenQr("");
         setTramite(actual);
-        notificar("El registro nacional no responde: el cierre quedó en cola.", "info");
       } else {
         setError(err);
       }
@@ -125,7 +124,7 @@ export default function VentanillaPage() {
                 />
               </div>
             )}
-            {tramite.estado === "cierre_solicitado" ? (
+            {tramite.estado === "cierre_solicitado" && (
               <Aviso
                 tono="aviso"
                 icono={<Unplug />}
@@ -139,7 +138,9 @@ export default function VentanillaPage() {
                 El registro nacional no respondió. El cierre quedó guardado y se completa solo cuando vuelva; no hace
                 falta repetirlo.
               </Aviso>
-            ) : (
+            )}
+            {/* Solo desde estos estados el cierre puede prosperar; en los demás daría TRANSICION_INVALIDA. */}
+            {(tramite.estado === "rtv_aprobada" || tramite.estado === "turno_reservado") && (
               <Boton type="button" onClick={() => void cerrar()} cargando={cargando}>
                 <Stamp /> Solicitar cierre
               </Boton>
