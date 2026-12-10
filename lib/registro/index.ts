@@ -1,8 +1,9 @@
 import { eq } from "drizzle-orm";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { Vehiculo, type FilaDia, type PuertoRegistro } from "@/lib/contracts";
+import { listarMatriculasDelDia } from "@/lib/integracion";
 import { conectar } from "@/lib/servicios";
-import { Vehiculo, type PuertoRegistro } from "@/lib/contracts";
 import { vehiculos } from "./schema";
 
 function aVehiculo(fila: typeof vehiculos.$inferSelect): Vehiculo {
@@ -62,7 +63,12 @@ export const registro: PuertoRegistro = conectar("registro", {
     return fila ? aVehiculo(fila) : null;
   },
 
-  async listarDelDia() {
-    return [];
+  async listarDelDia(fecha): Promise<FilaDia[]> {
+    const matriculas = await listarMatriculasDelDia(fecha);
+    return matriculas.map((m) => ({
+      tramiteId: m.tramiteId,
+      en: m.emitidaEn,
+      estado: m.estado,
+    }));
   },
 });

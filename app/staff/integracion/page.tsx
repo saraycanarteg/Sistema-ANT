@@ -6,7 +6,7 @@ import { EncabezadoPagina, Tarjeta, Dato, AvisoError, Vacio, formatoFecha } from
 import { Boton } from "@/components/app/Boton";
 import { Insignia } from "@/components/app/Insignia";
 import type { TonoEstado } from "@/components/app/estados";
-import { aErrorApi } from "@/lib/api";
+import { aErrorApi, ErrorApi } from "@/lib/api";
 import { pedir } from "@/lib/api/cliente";
 import { useCarga } from "@/lib/api/useCarga";
 import { useNotificar } from "@/components/app/Notificaciones";
@@ -30,6 +30,7 @@ interface ItemOutbox {
 const ESTADO_OUTBOX: Record<string, { texto: string; tono: TonoEstado }> = {
   pendiente: { texto: "Pendiente", tono: "aviso" },
   procesado: { texto: "Procesado", tono: "exito" },
+  error: { texto: "Error", tono: "error" },
 };
 
 async function cargarIntegracion() {
@@ -43,29 +44,43 @@ async function cargarIntegracion() {
 export default function IntegracionPage() {
   const carga = useCarga(cargarIntegracion);
   const [procesando, setProcesando] = useState(false);
+  const [errorAccion, setErrorAccion] = useState<ErrorApi | null>(null);
   const notificar = useNotificar();
 
   async function ejecutar(accion: () => Promise<unknown>, exito: string) {
     setProcesando(true);
+    setErrorAccion(null);
     try {
       await accion();
       await carga.recargar();
       notificar(exito, "exito");
     } catch (e) {
-      notificar(aErrorApi(e).message, "error");
+      const err = aErrorApi(e);
+      setErrorAccion(err);
+      notificar(err.message, "error");
     } finally {
       setProcesando(false);
     }
   }
 
   const configurar = (caido: boolean) =>
-    ejecutar(() => pedir("POST", "/api/integracion/legado", { caido }), "Integración actualizada");
-  const procesar = () => ejecutar(() => pedir("POST", "/api/integracion/procesar"), "Cola procesada");
+    ejecutar(
+      () => pedir("POST", "/api/integracion/legado", { caido }),
+      caido ? "Legado marcado como caído" : "Legado disponible y cola procesada",
+    );
+  const procesar = () =>
+    ejecutar(() => pedir("POST", "/api/integracion/procesar"), "Cola procesada");
 
   return (
     <main className="space-y-6">
-      <EncabezadoPagina titulo="Integración registral" descripcion="Estado del registro nacional y operaciones pendientes." migas={[{ etiqueta: "Personal", href: "/staff" }, { etiqueta: "Integración" }]} />
-      {carga.error && <AvisoError error={carga.error} reintentar={carga.recargar} />}
+      <EncabezadoPagina
+        titulo="Integración registral"
+        descripcion="Estado del registro nacional y operaciones pendientes."
+        migas={[{ etiqueta: "Personal", href: "/staff" }, { etiqueta: "Integración" }]}
+      />
+      {(carga.error || errorAccion) && (
+        <AvisoError error={(errorAccion ?? carga.error)!} reintentar={carga.recargar} />
+      )}
       {carga.datos && (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="flex min-w-0 flex-col gap-6">
@@ -101,9 +116,15 @@ export default function IntegracionPage() {
           </div>
           <Tarjeta titulo="Contingencia">
             <div className="flex flex-col gap-3">
-              <Boton type="button" cargando={procesando} onClick={() => void configurar(false)}>Marcar disponible</Boton>
-              <Boton variante="peligro" type="button" cargando={procesando} onClick={() => void configurar(true)}>Simular caída</Boton>
-              <Boton variante="contorno" type="button" cargando={procesando} onClick={() => void procesar()}><RefreshCw /> Procesar cola</Boton>
+              <Boton type="button" cargando={procesando} onClick={() => void configurar(false)}>
+                Marcar disponible
+              </Boton>
+              <Boton variante="peligro" type="button" cargando={procesando} onClick={() => void configurar(true)}>
+                Simular caída
+              </Boton>
+              <Boton variante="contorno" type="button" cargando={procesando} onClick={() => void procesar()}>
+                <RefreshCw /> Procesar cola
+              </Boton>
             </div>
           </Tarjeta>
         </div>

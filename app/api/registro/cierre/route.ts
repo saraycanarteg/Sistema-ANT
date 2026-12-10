@@ -6,5 +6,5 @@ export const POST = conErrores(async (req) => {
   const sesion = await identity.requireSession(req, ["ventanilla", "supervisor"]);
   const body = await req.json().catch(() => null);
   const input = CierreSchema.parse(body);
-  return ok(await cerrarMatricula(input.tramiteId, sesion.usuarioId));
+  return ok(await cerrarMatricula(input.tramiteId, sesion.usuarioId, input.token));
 });
