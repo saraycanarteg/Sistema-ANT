@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Stamp, Search, RefreshCw, FileText } from "lucide-react";
+import { Stamp, Search, RefreshCw, FileText, Unplug } from "lucide-react";
 import { EncabezadoPagina, Tarjeta, Dato, AvisoError, Cargando } from "@/components/app/Pagina";
+import { Aviso } from "@/components/app/Aviso";
 import { Boton, BotonEnlace } from "@/components/app/Boton";
 import { Campo } from "@/components/app/Campo";
 import { EstadoInsignia } from "@/components/app/Insignia";
@@ -44,6 +45,28 @@ export default function VentanillaPage() {
       setTokenQr("");
       setTramite(await api.tramites.get(tramite.id));
       notificar(`Cierre registrado: matrícula ${creada.numero}`, "exito");
+    } catch (e) {
+      const err = aErrorApi(e);
+      // Con el legado caído el cierre no se pierde: queda en la cola de integración y el trámite
+      // en cierre_solicitado. Se muestra como aviso, no como error.
+      const actual = err.codigo === "SUIT_NO_DISPONIBLE" ? await api.tramites.get(tramite.id).catch(() => null) : null;
+      if (actual?.estado === "cierre_solicitado") {
+        setTokenQr("");
+        setTramite(actual);
+      } else {
+        setError(err);
+      }
+    } finally {
+      setCargando(false);
+    }
+  }
+
+  async function actualizar() {
+    if (!tramite) return;
+    setCargando(true);
+    setError(null);
+    try {
+      setTramite(await api.tramites.get(tramite.id));
     } catch (e) {
       setError(aErrorApi(e));
     } finally {
@@ -101,9 +124,27 @@ export default function VentanillaPage() {
                 />
               </div>
             )}
-            <Boton type="button" onClick={() => void cerrar()} cargando={cargando}>
-              <Stamp /> Solicitar cierre
-            </Boton>
+            {tramite.estado === "cierre_solicitado" && (
+              <Aviso
+                tono="aviso"
+                icono={<Unplug />}
+                titulo="Cierre en cola"
+                accion={
+                  <Boton type="button" variante="contorno" onClick={() => void actualizar()} cargando={cargando}>
+                    <RefreshCw /> Actualizar estado
+                  </Boton>
+                }
+              >
+                El registro nacional no respondió. El cierre quedó guardado y se completa solo cuando vuelva; no hace
+                falta repetirlo.
+              </Aviso>
+            )}
+            {/* Solo desde estos estados el cierre puede prosperar; en los demás daría TRANSICION_INVALIDA. */}
+            {(tramite.estado === "rtv_aprobada" || tramite.estado === "turno_reservado") && (
+              <Boton type="button" onClick={() => void cerrar()} cargando={cargando}>
+                <Stamp /> Solicitar cierre
+              </Boton>
+            )}
             {matricula && (
               <div className="mt-5 rounded-lg border border-borde bg-superficie p-4">
                 <Dato etiqueta="Matrícula" valor={matricula.numero} mono />

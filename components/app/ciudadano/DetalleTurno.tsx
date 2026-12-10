@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { CalendarClock, CalendarDays, CalendarX2, Clock, MapPin, Printer } from "lucide-react";
+import { CalendarClock, CalendarDays, CalendarX2, Check, Clock, Copy, MapPin, Printer } from "lucide-react";
 import { Aviso } from "@/components/app/Aviso";
 import { Boton } from "@/components/app/Boton";
 import { Dialogo } from "@/components/app/Dialogo";
@@ -32,9 +32,17 @@ export function DetalleTurno() {
     const [tramite, sedes] = await Promise.all([api.tramites.get(turno.tramiteId), api.turnos.sedes(turno.tramiteId)]);
     return { turno, tramite, sedes };
   }, id);
-  const [dialogo, setDialogo] = useState<"reprogramar" | "cancelar" | null>(null);
+  const [dialogo, setDialogo] = useState<"reprogramar" | "cancelar" | "codigo" | null>(null);
   const [cancelando, setCancelando] = useState(false);
   const [error, setError] = useState<ErrorApi | null>(null);
+  const [copiado, setCopiado] = useState(false);
+
+  // La confirmación de copia vive en el mismo botón y vuelve sola a su texto.
+  useEffect(() => {
+    if (!copiado) return;
+    const t = setTimeout(() => setCopiado(false), 2500);
+    return () => clearTimeout(t);
+  }, [copiado]);
 
   if (carga.error) return <AvisoError error={carga.error} reintentar={carga.recargar} />;
   if (!carga.datos) return <Cargando texto="Cargando tu turno…" />;
@@ -43,6 +51,17 @@ export function DetalleTurno() {
   const max = MUNICIPIOS[tramite.municipioId].maxReprogramaciones;
   const quedan = max - turno.reprogramaciones;
   const vigente = turno.estado === "vigente";
+
+  // En la sede el operador escanea el QR; sin lector, pega este mismo código. Si el navegador no
+  // deja copiar (http fuera de localhost), se muestra para copiarlo a mano.
+  async function copiarCodigo() {
+    try {
+      await navigator.clipboard.writeText(turno.qr);
+      setCopiado(true);
+    } catch {
+      setDialogo("codigo");
+    }
+  }
 
   async function cancelar() {
     setCancelando(true);
@@ -120,6 +139,10 @@ export function DetalleTurno() {
                     <CalendarX2 aria-hidden />
                     Cancelar turno
                   </Boton>
+                  <Boton variante="contorno" onClick={() => void copiarCodigo()}>
+                    {copiado ? <Check aria-hidden /> : <Copy aria-hidden />}
+                    <span aria-live="polite">{copiado ? "Código del QR copiado" : "Copiar código del QR"}</span>
+                  </Boton>
                 </>
               )}
               <Boton variante="contorno" onClick={() => window.print()}>
@@ -147,6 +170,11 @@ export function DetalleTurno() {
             }}
           />
         )}
+      </Dialogo>
+
+      <Dialogo abierto={dialogo === "codigo"} titulo="Código del QR" alCerrar={() => setDialogo(null)}>
+        <p>Es el mismo dato que lleva el QR. Selecciónalo y cópialo si en la sede no hay lector.</p>
+        <p className="mt-3 rounded-lg border border-borde bg-superficie p-3 font-mono text-[13px] break-all select-all">{turno.qr}</p>
       </Dialogo>
 
       <Dialogo

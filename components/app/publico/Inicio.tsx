@@ -41,7 +41,7 @@ const GARANTIAS = [
 ];
 
 const CIFRAS = [
-  { valor: "4", texto: "entidades en una consulta", punto: "bg-celeste" },
+  { valor: "5", texto: "entidades en una consulta", punto: "bg-celeste" },
   { valor: "1", texto: "sola orden de pago", punto: "bg-amarillo" },
   { valor: "0", texto: "intermediarios", punto: "bg-rojo" },
 ];
