@@ -95,6 +95,7 @@ export const TITULO_ERROR: Record<CodigoError, string> = {
   ERROR_INTERNO: "Algo falló de nuestro lado",
   FUENTE_SIN_RESPUESTA: "Una entidad no respondió a tiempo",
   SUIT_NO_DISPONIBLE: "El registro nacional no está disponible",
+  SERVICIO_NO_DISPONIBLE: "Esta parte del sistema no responde por ahora",
 };
 
 export const CONCEPTO: Record<ConceptoPrevalidacion, string> = {

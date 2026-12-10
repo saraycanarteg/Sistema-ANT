@@ -1,3 +1,4 @@
+import "./como-admin";
 import { sql } from "../../lib/db";
 import { seed as audit } from "../../lib/audit/seed";
 import { seed as identity } from "../../lib/identity/seed";

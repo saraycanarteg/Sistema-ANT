@@ -97,9 +97,7 @@ export async function obtenerMatriculaVigente(placa: string): Promise<Matricula>
 }
 
 export async function obtenerDocumentoMatricula(id: string): Promise<DocumentoMatricula> {
-  const matricula =
-    (await obtenerMatriculaPorId(id)) ??
-    (id.startsWith("tramite-") ? await obtenerMatriculaPorTramite(id) : null);
+  const matricula = (await obtenerMatriculaPorId(id)) ?? (await obtenerMatriculaPorTramite(id));
 
   if (!matricula) {
     throw new ErrorDominio(

@@ -3,35 +3,55 @@ import type { Rol } from "@/lib/contracts";
 
 export const SESSION_COOKIE_NAME = "ant_session";
 export const SESSION_TTL_SECONDS = 30 * 60;
+export const MENSAJE_CAMBIO_CLAVE = "Debes cambiar tu contraseña antes de continuar";
 
 export interface SessionTokenPayload {
   jti: string;
   sub: string;
   roles: Rol[];
   mfa: boolean;
+  /** Personal con clave sembrada o reactivada: solo puede cambiarla (claim "cc"). */
+  cambioClave?: boolean;
 }
 
-function getSecretKey(): Uint8Array {
-  const secret = process.env.SESSION_SECRET ?? "demo-session-secret-cambiar-0000000000";
-  return new TextEncoder().encode(secret);
+const MIN_SECRET_BYTES = 32;
+
+let cachedSecretKey: Uint8Array | null = null;
+let cachedSecretRaw: string | undefined;
+
+export function getSessionSecretKey(): Uint8Array {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret || Buffer.byteLength(secret, "utf8") < MIN_SECRET_BYTES) {
+    throw new Error("SESSION_SECRET debe estar definida y tener al menos 32 bytes");
+  }
+  if (cachedSecretKey && cachedSecretRaw === secret) {
+    return cachedSecretKey;
+  }
+  cachedSecretRaw = secret;
+  cachedSecretKey = new TextEncoder().encode(secret);
+  return cachedSecretKey;
 }
 
 export async function firmarSesionToken(payload: SessionTokenPayload): Promise<string> {
-  return new SignJWT({ roles: payload.roles, mfa: payload.mfa })
+  const claims = payload.cambioClave
+    ? { roles: payload.roles, mfa: payload.mfa, cc: true }
+    : { roles: payload.roles, mfa: payload.mfa };
+  return new SignJWT(claims)
     .setProtectedHeader({ alg: "HS256" })
     .setJti(payload.jti)
     .setSubject(payload.sub)
     .setIssuedAt()
     .setExpirationTime(`${SESSION_TTL_SECONDS}s`)
-    .sign(getSecretKey());
+    .sign(getSessionSecretKey());
 }
 
 export async function verificarSesionToken(
   token: string | undefined,
 ): Promise<SessionTokenPayload | null> {
   if (!token) return null;
+  const key = getSessionSecretKey();
   try {
-    const { payload } = await jwtVerify(token, getSecretKey(), {
+    const { payload } = await jwtVerify(token, key, {
       algorithms: ["HS256"],
     });
     if (
@@ -47,6 +67,7 @@ export async function verificarSesionToken(
       sub: payload.sub,
       roles: payload.roles as Rol[],
       mfa: payload.mfa,
+      cambioClave: payload.cc === true,
     };
   } catch {
     return null;

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gte, lt, sql } from "drizzle-orm";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { conectar } from "@/lib/servicios";
 import {
   ErrorDominio,
   hoy,
@@ -282,7 +283,7 @@ export async function setLegadoCaido(caido: boolean, actorId = "sistema"): Promi
   }
 }
 
-export const integracion: PuertoIntegracion = {
+export const integracion: PuertoIntegracion = conectar("integracion", {
   async estado() {
     return {
       legado: estadoMemoria.legadoCaido ? ("caido" as const) : ("arriba" as const),
@@ -290,4 +291,4 @@ export const integracion: PuertoIntegracion = {
       pendientes: await contarPendientes(),
     };
   },
-};
+});

@@ -3,6 +3,7 @@ import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { Vehiculo, type FilaDia, type PuertoRegistro } from "@/lib/contracts";
 import { listarMatriculasDelDia } from "@/lib/integracion";
+import { conectar } from "@/lib/servicios";
 import { vehiculos } from "./schema";
 
 function aVehiculo(fila: typeof vehiculos.$inferSelect): Vehiculo {
@@ -23,7 +24,7 @@ export async function buscarVehiculoPorVin(vin: string) {
   return fila ? aVehiculo(fila) : null;
 }
 
-export const registro: PuertoRegistro = {
+export const registro: PuertoRegistro = conectar("registro", {
   async validarTitularidad(placa, cedula) {
     const [fila] = await db
       .select()
@@ -70,4 +71,4 @@ export const registro: PuertoRegistro = {
       estado: m.estado,
     }));
   },
-};
+});

@@ -1,195 +1,181 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import {
   AlertTriangle,
+  Car,
   CheckCircle2,
+  ClipboardCheck,
+  Clock,
   Gauge,
   QrCode,
   RefreshCw,
   RotateCcw,
   XCircle,
 } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Aviso } from "@/components/app/Aviso";
+import { Boton } from "@/components/app/Boton";
+import { Campo, Selector } from "@/components/app/Campo";
+import { EstadoInsignia, Insignia } from "@/components/app/Insignia";
+import { useNotificar } from "@/components/app/Notificaciones";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { type CuerpoError, type ResultadoRTV, SEDES } from "@/lib/contracts";
+  AvisoError,
+  Cargando,
+  Dato,
+  EncabezadoPagina,
+  formatoDia,
+  formatoFecha,
+  Tarjeta,
+  Vacio,
+} from "@/components/app/Pagina";
+import { useSesion } from "@/components/app/SesionProvider";
+import { StatCards, TONO_ICONO, type Stat } from "@/components/app/StatCards";
+import type { TonoEstado } from "@/components/app/estados";
+import { aErrorApi, type ErrorApi, pedir } from "@/lib/api/cliente";
+import { useCarga } from "@/lib/api/useCarga";
+import { type EstadoTramite, type ResultadoRTV, SEDES } from "@/lib/contracts";
 import type { AtencionRtvDto } from "@/lib/rtv/types";
-
-class ErrorSolicitud extends Error {
-  constructor(
-    public readonly codigo: string,
-    mensaje: string,
-  ) {
-    super(mensaje);
-  }
-}
-
-async function pedirJson<T>(ruta: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(ruta, {
-    ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
-  });
-  const cuerpo = await res.json().catch(() => null);
-  if (!res.ok) {
-    const err = (cuerpo as CuerpoError | null)?.error;
-    throw new ErrorSolicitud(err?.codigo ?? "ERROR_INTERNO", err?.mensaje ?? "Error inesperado");
-  }
-  return cuerpo as T;
-}
 
 interface DiaResponse {
   fecha: string;
   items: AtencionRtvDto[];
 }
 
-const ETIQUETA_ESTADO: Record<
-  string,
-  { texto: string; variant: "default" | "secondary" | "destructive" | "outline" }
-> = {
-  rtv_en_curso: { texto: "En revisión", variant: "secondary" },
-  rtv_aprobada: { texto: "Aprobada", variant: "default" },
-  rtv_condicionada: { texto: "Condicionada", variant: "outline" },
-  rtv_rechazada: { texto: "Rechazada", variant: "destructive" },
-};
-
 const NOMBRE_SEDE = new Map(SEDES.map((s) => [s.id, s.nombre]));
 
-function extraerError(err: unknown): { codigo?: string; mensaje: string } {
-  if (err instanceof ErrorSolicitud) {
-    return { codigo: err.codigo, mensaje: err.message };
-  }
-  return { mensaje: "No se pudo completar la operación" };
+const ESTADOS_RTV = new Set<EstadoTramite>([
+  "rtv_en_curso",
+  "rtv_aprobada",
+  "rtv_condicionada",
+  "rtv_rechazada",
+]);
+
+const RESULTADO_TONO: Record<ResultadoRTV["resultado"], TonoEstado> = {
+  aprobada: "exito",
+  condicionada: "aviso",
+  rechazada: "error",
+};
+
+function iconoResultado(resultado: ResultadoRTV["resultado"]) {
+  if (resultado === "aprobada") return <CheckCircle2 className="text-verde" />;
+  if (resultado === "condicionada") return <AlertTriangle className="text-cafe" />;
+  return <XCircle className="text-rojo" />;
+}
+
+function esEstadoTramite(valor: string): valor is EstadoTramite {
+  return ESTADOS_RTV.has(valor as EstadoTramite);
 }
 
 export default function StaffRtvPage() {
-  const [fecha, setFecha] = useState<string>("");
-  const [items, setItems] = useState<AtencionRtvDto[]>([]);
-  const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState<{ codigo?: string; mensaje: string } | null>(null);
-  const [exito, setExito] = useState<string | null>(null);
-  const [ultimoResultado, setUltimoResultado] = useState<ResultadoRTV | null>(null);
+  const { tieneRol } = useSesion();
+  const notificar = useNotificar();
+  const { datos, error, cargando, recargar } = useCarga(
+    () => pedir<DiaResponse>("GET", "/api/rtv/dia"),
+    "rtv-dia",
+  );
 
+  const [errorAccion, setErrorAccion] = useState<ErrorApi | null>(null);
+  const [ultimoResultado, setUltimoResultado] = useState<ResultadoRTV | null>(null);
   const [token, setToken] = useState("");
   const [placa, setPlaca] = useState("");
   const [sedeId, setSedeId] = useState(SEDES[0]?.id ?? "quito-norte");
   const [enviandoCheckin, setEnviandoCheckin] = useState(false);
   const [accionTurnoId, setAccionTurnoId] = useState<string | null>(null);
 
-  const cargarDia = useCallback(async () => {
-    setCargando(true);
-    setError(null);
-    try {
-      const data = await pedirJson<DiaResponse>("/api/rtv/dia");
-      setFecha(data.fecha);
-      setItems(data.items);
-    } catch (err) {
-      setError(extraerError(err));
-    } finally {
-      setCargando(false);
-    }
-  }, []);
+  const puedeOperar = tieneRol("rtv");
+  const items = datos?.items ?? [];
+  const totalEnCurso = items.filter((i) => i.estado === "rtv_en_curso").length;
+  const totalAprobadas = items.filter((i) => i.estado === "rtv_aprobada").length;
+  const totalObservadas = items.filter(
+    (i) => i.estado === "rtv_condicionada" || i.estado === "rtv_rechazada",
+  ).length;
 
-  useEffect(() => {
-    let cancelado = false;
-    pedirJson<DiaResponse>("/api/rtv/dia")
-      .then((data) => {
-        if (cancelado) return;
-        setFecha(data.fecha);
-        setItems(data.items);
-      })
-      .catch((err) => {
-        if (cancelado) return;
-        setError(extraerError(err));
-      })
-      .finally(() => {
-        if (!cancelado) setCargando(false);
-      });
-    return () => {
-      cancelado = true;
-    };
-  }, []);
+  const stats: Stat[] = [
+    {
+      key: "total",
+      label: "Atenciones hoy",
+      value: items.length,
+      hint: datos?.fecha ? formatoDia(datos.fecha) : "Jornada actual",
+      icon: Car,
+      tone: TONO_ICONO.celeste,
+    },
+    {
+      key: "curso",
+      label: "En línea RTV",
+      value: totalEnCurso,
+      hint: "Esperando lectura de equipos",
+      icon: Clock,
+      tone: TONO_ICONO.amarillo,
+    },
+    {
+      key: "aprobadas",
+      label: "Aprobadas",
+      value: totalAprobadas,
+      hint: "Listas para cierre en ventanilla",
+      icon: CheckCircle2,
+      tone: TONO_ICONO.verde,
+    },
+    {
+      key: "observadas",
+      label: "Condicionadas / rechazadas",
+      value: totalObservadas,
+      hint: "1 re-revisión gratis si es condicionada",
+      icon: AlertTriangle,
+      tone: TONO_ICONO.rojo,
+    },
+  ];
 
   async function handleCheckin(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setError(null);
-    setExito(null);
+    setErrorAccion(null);
     setEnviandoCheckin(true);
     try {
-      const creada = await pedirJson<AtencionRtvDto>("/api/rtv/checkin", {
-        method: "POST",
-        body: JSON.stringify({
-          token: token.trim(),
-          placa: placa.trim().toUpperCase(),
-          sedeId,
-        }),
+      const creada = await pedir<AtencionRtvDto>("POST", "/api/rtv/checkin", {
+        token: token.trim(),
+        placa: placa.trim().toUpperCase(),
+        sedeId,
       });
       setToken("");
       setPlaca("");
-      setExito(`Check-in registrado para el turno ${creada.turnoId}. Trámite en revisión técnica.`);
-      await cargarDia();
+      notificar(`Check-in registrado para el turno ${creada.turnoId}.`);
+      await recargar();
     } catch (err) {
-      setError(extraerError(err));
+      setErrorAccion(aErrorApi(err));
     } finally {
       setEnviandoCheckin(false);
     }
   }
 
   async function handleRecibirResultado(turnoId: string) {
-    setError(null);
-    setExito(null);
+    setErrorAccion(null);
     setAccionTurnoId(turnoId);
     try {
-      const res = await pedirJson<ResultadoRTV>(`/api/rtv/${encodeURIComponent(turnoId)}/resultado`, {
-        method: "POST",
-      });
+      const res = await pedir<ResultadoRTV>(
+        "POST",
+        `/api/rtv/${encodeURIComponent(turnoId)}/resultado`,
+      );
       setUltimoResultado(res);
-      setExito(`Resultado recibido del equipo: ${res.resultado.toUpperCase()}.`);
-      await cargarDia();
+      notificar(
+        `Resultado del equipo recibido: ${res.resultado}.`,
+        res.resultado === "rechazada" ? "error" : "exito",
+      );
+      await recargar();
     } catch (err) {
-      setError(extraerError(err));
+      setErrorAccion(aErrorApi(err));
     } finally {
       setAccionTurnoId(null);
     }
   }
 
   async function handleReRevision(turnoId: string) {
-    setError(null);
-    setExito(null);
+    setErrorAccion(null);
     setAccionTurnoId(turnoId);
     try {
-      await pedirJson<AtencionRtvDto>(`/api/rtv/${encodeURIComponent(turnoId)}/re-revision`, {
-        method: "POST",
-      });
-      setExito(`Re-revisión gratuita iniciada para el turno ${turnoId}.`);
-      await cargarDia();
+      await pedir<AtencionRtvDto>("POST", `/api/rtv/${encodeURIComponent(turnoId)}/re-revision`);
+      notificar(`Re-revisión sin nuevo pago iniciada para el turno ${turnoId}.`);
+      await recargar();
     } catch (err) {
-      setError(extraerError(err));
+      setErrorAccion(aErrorApi(err));
     } finally {
       setAccionTurnoId(null);
     }
@@ -197,212 +183,222 @@ export default function StaffRtvPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Centro de Revisión Técnica (RTV)</h1>
-          <p className="text-sm text-muted-foreground">
-            Check-in por QR de un solo uso, lectura directa desde equipos y re-revisión sin nuevo pago.
-            {fecha ? ` Fecha operativa: ${fecha}.` : ""}
-          </p>
-        </div>
-        <Button variant="outline" size="sm" onClick={() => void cargarDia()} disabled={cargando}>
-          <RefreshCw className="mr-2 size-4" />
-          Actualizar
-        </Button>
-      </div>
+      <EncabezadoPagina
+        titulo="Centro de Revisión Técnica"
+        descripcion="Check-in por QR de un solo uso, lectura directa desde los equipos de línea y re-revisión sin nuevo pago."
+        estado={
+          datos?.fecha ? (
+            <Insignia tono="info">{formatoDia(datos.fecha)}</Insignia>
+          ) : undefined
+        }
+        accion={
+          <Boton variante="contorno" onClick={() => void recargar()} cargando={cargando}>
+            <RefreshCw />
+            Actualizar
+          </Boton>
+        }
+      />
 
-      {error && (
-        <Alert variant="destructive">
-          <AlertTriangle className="size-4" />
-          <AlertTitle>{error.codigo ?? "Error"}</AlertTitle>
-          <AlertDescription>{error.mensaje}</AlertDescription>
-        </Alert>
-      )}
+      <StatCards stats={stats} />
 
-      {exito && (
-        <Alert>
-          <CheckCircle2 className="size-4" />
-          <AlertTitle>Operación registrada</AlertTitle>
-          <AlertDescription>{exito}</AlertDescription>
-        </Alert>
-      )}
+      {error && <AvisoError error={error} reintentar={() => void recargar()} />}
+      {errorAccion && <AvisoError error={errorAccion} />}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <QrCode className="size-4" />
-            Check-in de turno RTV
-          </CardTitle>
-          <CardDescription>
-            Escanea o pega el token QR del ciudadano y verifica la placa física del vehículo.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleCheckin} className="grid gap-4 md:grid-cols-4 md:items-start">
-            <div className="space-y-1.5 md:col-span-2">
-              <Label htmlFor="rtv-token">Token QR</Label>
-              <Input
-                id="rtv-token"
-                value={token}
-                onChange={(e) => setToken(e.target.value)}
-                placeholder="Pega el token firmado del turno"
-                required
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="rtv-placa">Placa verificada</Label>
-              <Input
-                id="rtv-placa"
-                value={placa}
-                onChange={(e) => setPlaca(e.target.value.toUpperCase())}
-                placeholder="PDA-1005"
-                required
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="rtv-sede">Sede</Label>
-              <Select value={sedeId} onValueChange={(v) => v && setSedeId(v)}>
-                <SelectTrigger id="rtv-sede" className="w-full">
-                  <SelectValue>{NOMBRE_SEDE.get(sedeId) ?? sedeId}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {SEDES.map((sede) => (
-                    <SelectItem key={sede.id} value={sede.id}>
-                      {sede.nombre}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="md:col-span-4">
-              <Button type="submit" disabled={enviandoCheckin}>
-                {enviandoCheckin ? "Validando QR..." : "Registrar check-in RTV"}
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-
-      {ultimoResultado && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              {ultimoResultado.resultado === "aprobada" ? (
-                <CheckCircle2 className="size-4 text-emerald-600" />
-              ) : ultimoResultado.resultado === "condicionada" ? (
-                <AlertTriangle className="size-4 text-amber-600" />
-              ) : (
-                <XCircle className="size-4 text-destructive" />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+        <div className="space-y-6">
+          {ultimoResultado && (
+            <Tarjeta
+              titulo="Último informe de equipos"
+              icono={iconoResultado(ultimoResultado.resultado)}
+              accion={
+                <Insignia tono={RESULTADO_TONO[ultimoResultado.resultado]}>
+                  {ultimoResultado.resultado}
+                  {ultimoResultado.reRevision ? " · Re-revisión" : ""}
+                </Insignia>
+              }
+              className="animate-in duration-300 fade-in slide-in-from-bottom-2"
+            >
+              <dl className="divide-y divide-borde text-sm">
+                <Dato etiqueta="Trámite" valor={ultimoResultado.tramiteId} mono />
+                <Dato etiqueta="Turno" valor={ultimoResultado.turnoId} mono />
+                <Dato etiqueta="Operador" valor={ultimoResultado.operadorId} mono />
+                <Dato etiqueta="Lectura" valor={formatoFecha(ultimoResultado.en, true)} />
+              </dl>
+              {ultimoResultado.defectos.length > 0 && (
+                <div className="mt-4 rounded-md bg-superficie p-3.5 text-sm">
+                  <p className="rotulo mb-2">Defectos detectados por la línea RTV</p>
+                  <ul className="list-disc space-y-1 pl-5 text-texto-suave">
+                    {ultimoResultado.defectos.map((defecto) => (
+                      <li key={defecto}>{defecto}</li>
+                    ))}
+                  </ul>
+                </div>
               )}
-              Último informe de equipos · Trámite {ultimoResultado.tramiteId}
-            </CardTitle>
-            <CardDescription>
-              Turno {ultimoResultado.turnoId} · Resultado automático sin digitación:{" "}
-              <span className="font-medium uppercase">{ultimoResultado.resultado}</span>
-              {ultimoResultado.reRevision ? " (Re-revisión)" : ""}
-            </CardDescription>
-          </CardHeader>
-          {ultimoResultado.defectos.length > 0 && (
-            <CardContent>
-              <p className="mb-2 text-sm font-medium">Defectos reportados por la línea RTV:</p>
-              <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-                {ultimoResultado.defectos.map((defecto) => (
-                  <li key={defecto}>{defecto}</li>
-                ))}
-              </ul>
-            </CardContent>
+            </Tarjeta>
           )}
-        </Card>
-      )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Atenciones RTV del día</CardTitle>
-          <CardDescription>
-            El resultado proviene del simulador de equipos de línea (sin digitación manual).
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {cargando ? (
-            <div className="space-y-2">
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-            </div>
-          ) : items.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              No hay atenciones RTV registradas para hoy.
-            </p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Turno</TableHead>
-                  <TableHead>Trámite</TableHead>
-                  <TableHead>Placa</TableHead>
-                  <TableHead>Sede</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead>Defectos</TableHead>
-                  <TableHead className="text-right">Acciones</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((item) => {
-                  const badge = ETIQUETA_ESTADO[item.estado] ?? {
-                    texto: item.estado,
-                    variant: "secondary" as const,
-                  };
-                  const ocupado = accionTurnoId === item.turnoId;
-                  return (
-                    <TableRow key={item.turnoId}>
-                      <TableCell className="font-mono text-xs">{item.turnoId}</TableCell>
-                      <TableCell className="font-mono text-xs">{item.tramiteId}</TableCell>
-                      <TableCell className="font-medium">{item.placa}</TableCell>
-                      <TableCell>{NOMBRE_SEDE.get(item.sedeId) ?? item.sedeId}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1.5">
-                          <Badge variant={badge.variant}>{badge.texto}</Badge>
-                          {item.reRevision && <Badge variant="secondary">Re-revisión</Badge>}
-                        </div>
-                      </TableCell>
-                      <TableCell className="max-w-xs whitespace-normal text-xs text-muted-foreground">
-                        {item.defectos.length > 0 ? item.defectos.join(" · ") : "—"}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
-                          {item.estado === "rtv_en_curso" && (
-                            <Button
-                              size="sm"
-                              onClick={() => void handleRecibirResultado(item.turnoId)}
-                              disabled={ocupado}
-                            >
-                              <Gauge className="mr-1.5 size-3.5" />
-                              {ocupado ? "Leyendo..." : "Recibir resultado"}
-                            </Button>
-                          )}
-                          {item.estado === "rtv_condicionada" && item.reRevisionesUsadas < 1 && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => void handleReRevision(item.turnoId)}
-                              disabled={ocupado}
-                            >
-                              <RotateCcw className="mr-1.5 size-3.5" />
-                              {ocupado ? "Iniciando..." : "Re-revisión gratis"}
-                            </Button>
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+          <Tarjeta
+            titulo="Atenciones RTV del día"
+            icono={<ClipboardCheck className="text-celeste" />}
+            accion={
+              datos?.fecha ? (
+                <span className="font-mono text-xs text-texto-suave">{datos.fecha}</span>
+              ) : undefined
+            }
+          >
+            {cargando ? (
+              <Cargando texto="Cargando atenciones RTV del día…" />
+            ) : items.length === 0 ? (
+              <Vacio titulo="Sin atenciones registradas hoy" icono={<Car />}>
+                Registra un check-in con el QR del turno para iniciar la inspección técnica.
+              </Vacio>
+            ) : (
+              <div className="-mx-5 overflow-x-auto md:-mx-6">
+                <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+                  <thead>
+                    <tr className="table-head">
+                      <th className="py-2.5 pr-3 pl-5 md:pl-6">Turno / Trámite</th>
+                      <th className="px-3 py-2.5">Placa</th>
+                      <th className="px-3 py-2.5">Sede</th>
+                      <th className="px-3 py-2.5">Estado</th>
+                      <th className="px-3 py-2.5">Defectos</th>
+                      <th className="py-2.5 pr-5 pl-3 text-right md:pr-6">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-borde">
+                    {items.map((item) => {
+                      const ocupado = accionTurnoId === item.turnoId;
+                      return (
+                        <tr key={item.turnoId} className="transition-colors hover:bg-superficie/70">
+                          <td className="py-3 pr-3 pl-5 md:pl-6">
+                            <div className="font-mono text-xs font-medium text-texto">
+                              {item.turnoId}
+                            </div>
+                            <div className="font-mono text-xs text-texto-suave">
+                              {item.tramiteId}
+                            </div>
+                          </td>
+                          <td className="px-3 py-3 font-mono text-[13px] font-semibold text-texto">
+                            {item.placa}
+                          </td>
+                          <td className="px-3 py-3 text-texto-suave">
+                            {NOMBRE_SEDE.get(item.sedeId) ?? item.sedeId}
+                          </td>
+                          <td className="px-3 py-3">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {esEstadoTramite(item.estado) ? (
+                                <EstadoInsignia estado={item.estado} />
+                              ) : (
+                                <Insignia tono="neutro">{item.estado}</Insignia>
+                              )}
+                              {item.reRevision && <Insignia tono="info">Re-revisión</Insignia>}
+                            </div>
+                          </td>
+                          <td className="max-w-xs px-3 py-3 text-xs text-texto-suave">
+                            {item.defectos.length > 0 ? item.defectos.join(" · ") : "Sin observaciones"}
+                          </td>
+                          <td className="py-3 pr-5 pl-3 text-right md:pr-6">
+                            <div className="flex justify-end gap-2">
+                              {puedeOperar && item.estado === "rtv_en_curso" && (
+                                <Boton
+                                  variante="primario"
+                                  onClick={() => void handleRecibirResultado(item.turnoId)}
+                                  cargando={ocupado}
+                                  className="min-h-8 px-3 py-1.5 text-xs"
+                                >
+                                  <Gauge />
+                                  Recibir resultado
+                                </Boton>
+                              )}
+                              {puedeOperar &&
+                                item.estado === "rtv_condicionada" &&
+                                item.reRevisionesUsadas < 1 && (
+                                  <Boton
+                                    variante="secundario"
+                                    onClick={() => void handleReRevision(item.turnoId)}
+                                    cargando={ocupado}
+                                    className="min-h-8 px-3 py-1.5 text-xs"
+                                  >
+                                    <RotateCcw />
+                                    Re-revisión gratis
+                                  </Boton>
+                                )}
+                              {(!puedeOperar ||
+                                (item.estado !== "rtv_en_curso" &&
+                                  !(
+                                    item.estado === "rtv_condicionada" &&
+                                    item.reRevisionesUsadas < 1
+                                  ))) && <span className="text-xs text-texto-suave">—</span>}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Tarjeta>
+        </div>
+
+        <aside className="space-y-4">
+          <Tarjeta titulo="Check-in de turno" icono={<QrCode className="text-celeste" />}>
+            {puedeOperar ? (
+              <form onSubmit={handleCheckin} className="space-y-4">
+                <Campo
+                  etiqueta="Token QR del turno"
+                  ayuda="Se valida firma HMAC y se consume una sola vez."
+                  value={token}
+                  onChange={(e) => setToken(e.target.value)}
+                  placeholder="Pega el token firmado del ciudadano"
+                  obligatorio
+                />
+                <Campo
+                  etiqueta="Placa verificada"
+                  ayuda="Debe coincidir con el vehículo del trámite."
+                  value={placa}
+                  onChange={(e) => setPlaca(e.target.value.toUpperCase())}
+                  placeholder="PDA-1005"
+                  obligatorio
+                />
+                <Selector
+                  etiqueta="Sede RTV"
+                  value={sedeId}
+                  onChange={(e) => setSedeId(e.target.value)}
+                >
+                  {SEDES.map((sede) => (
+                    <option key={sede.id} value={sede.id}>
+                      {sede.nombre}
+                    </option>
+                  ))}
+                </Selector>
+                <Boton
+                  type="submit"
+                  variante="primario"
+                  cargando={enviandoCheckin}
+                  className="w-full"
+                >
+                  <QrCode />
+                  Registrar check-in RTV
+                </Boton>
+              </form>
+            ) : (
+              <Aviso tono="info" titulo="Vista de solo lectura">
+                Tu sesión actual no tiene rol de operador RTV. Ingresa como{" "}
+                <span className="font-mono text-xs text-texto">rtv1</span> o{" "}
+                <span className="font-mono text-xs text-texto">operador.mixto</span> para registrar
+                check-in y leer resultados de línea.
+              </Aviso>
+            )}
+          </Tarjeta>
+
+          <Aviso tono="neutro" titulo="Lectura directa sin digitación">
+            El operador no digita resultados ni defectos: al pulsar{" "}
+            <strong className="text-texto">Recibir resultado</strong>, el sistema toma la lectura
+            automática de los equipos de línea.
+          </Aviso>
+        </aside>
+      </div>
     </div>
   );
 }

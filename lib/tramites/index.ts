@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, ne } from "drizzle-orm";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { conectar } from "@/lib/servicios";
 import {
   ErrorDominio,
   hoy,
@@ -32,7 +33,7 @@ async function obtenerTramite(id: string): Promise<Tramite | null> {
   return fila ? filaATramite(fila) : null;
 }
 
-export const tramites: PuertoTramites = {
+export const tramites: PuertoTramites = conectar("tramites", {
   async crear(i) {
     const [abierto] = await db
       .select()
@@ -113,7 +114,7 @@ export const tramites: PuertoTramites = {
 
     return { ...actual, estado, actualizadoEn: ahora.toISOString() };
   },
-};
+});
 
 export async function fijarMunicipioTramite(id: string, municipioId: MunicipioId): Promise<Tramite | null> {
   const actual = await obtenerTramite(id);

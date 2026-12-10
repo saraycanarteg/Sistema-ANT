@@ -1,4 +1,5 @@
 import { defineConfig } from "drizzle-kit";
+import { urlAdmin } from "./scripts/db/admin";
 
 try {
   process.loadEnvFile(".env");
@@ -7,6 +8,7 @@ try {
 export default defineConfig({
   dialect: "postgresql",
   schema: "./lib/*/schema.ts",
-  dbCredentials: { url: process.env.DATABASE_URL ?? "postgres://ant:ant@localhost:5434/ant" },
+  // Migraciones como dueño de las tablas; la app usa DATABASE_URL (rol sin DDL).
+  dbCredentials: { url: urlAdmin() },
   schemaFilter: ["identidad", "tramites", "registro", "integracion", "pagos", "turnos", "rtv", "auditoria"],
 });

@@ -22,7 +22,21 @@ export const AprobarExcepcionSchema = z
   })
   .default({ decision: "aprobar" });
 
-function mapExcepcion(row: typeof excepcionesTabla.$inferSelect): Excepcion {
+export const RevisarExcepcionSchema = z.object({
+  observacion: z
+    .string()
+    .trim()
+    .min(5, "La observación de auditoría debe tener al menos 5 caracteres")
+    .max(500),
+});
+
+export interface ExcepcionConAuditoria extends Excepcion {
+  revisadaPor: string | null;
+  revisadaEn: string | null;
+  observacionAuditoria: string | null;
+}
+
+function mapExcepcion(row: typeof excepcionesTabla.$inferSelect): ExcepcionConAuditoria {
   return {
     id: row.id,
     tipo: row.tipo as Excepcion["tipo"],
@@ -32,6 +46,9 @@ function mapExcepcion(row: typeof excepcionesTabla.$inferSelect): Excepcion {
     aprobadores: row.aprobadores,
     estado: row.estado as Excepcion["estado"],
     venceEn: row.venceEn.toISOString(),
+    revisadaPor: row.revisadaPor ?? null,
+    revisadaEn: row.revisadaEn ? row.revisadaEn.toISOString() : null,
+    observacionAuditoria: row.observacionAuditoria ?? null,
   };
 }
 
@@ -83,7 +100,7 @@ export async function crearExcepcion(i: {
   return mapExcepcion(creada);
 }
 
-export async function listarExcepciones(): Promise<Excepcion[]> {
+export async function listarExcepciones(): Promise<ExcepcionConAuditoria[]> {
   await vencerPendientesExpiradas(hoy());
   const rows = await db
     .select()
@@ -217,4 +234,62 @@ export async function estaExcepcionAprobada(
   const encontrada = rows[0];
   if (!encontrada) return false;
   return encontrada.aprobadores.length >= APROBACIONES_REQUERIDAS;
+}
+
+export async function revisarExcepcionAuditor(
+  id: string,
+  auditorId: string,
+  observacion: string,
+): Promise<ExcepcionConAuditoria> {
+  const { observacion: obsLimpia } = RevisarExcepcionSchema.parse({ observacion });
+  const [actual] = await db
+    .select()
+    .from(excepcionesTabla)
+    .where(eq(excepcionesTabla.id, id))
+    .limit(1);
+
+  if (!actual) {
+    throw new ErrorDominio("RECURSO_NO_ENCONTRADO", "Excepción no encontrada");
+  }
+  if (actual.estado !== "aprobada") {
+    throw new ErrorDominio(
+      "TRANSICION_INVALIDA",
+      "Solo se pueden revisar en auditoría las excepciones aprobadas (2/2)",
+    );
+  }
+  if (actual.revisadaPor !== null) {
+    throw new ErrorDominio("TRANSICION_INVALIDA", "Esta excepción ya cuenta con revisión de auditoría");
+  }
+  if (actual.solicitanteId === auditorId || actual.aprobadores.includes(auditorId)) {
+    throw new ErrorDominio(
+      "SEGREGACION_FUNCIONES_VIOLADA",
+      "La revisión posterior debe realizarla un auditor independiente de solicitante y aprobadores",
+    );
+  }
+
+  const ahora = hoy();
+  const dentroDePlazo24h = ahora.getTime() - actual.creadaEn.getTime() <= EXCEPCION_TTL_MS;
+
+  const [actualizada] = await db
+    .update(excepcionesTabla)
+    .set({
+      revisadaPor: auditorId,
+      revisadaEn: ahora,
+      observacionAuditoria: obsLimpia,
+    })
+    .where(eq(excepcionesTabla.id, id))
+    .returning();
+
+  await audit.emit({
+    tramiteId: actual.tramiteId ?? undefined,
+    tipo: "excepcion.revisada_auditor",
+    actor: auditorId,
+    datos: {
+      excepcionId: id,
+      tipo: actual.tipo,
+      dentroDePlazo24h,
+    },
+  });
+
+  return mapExcepcion(actualizada);
 }

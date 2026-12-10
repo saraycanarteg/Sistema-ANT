@@ -1,0 +1,4 @@
+# Valores ficticios de CI que estuvieron en ci.yml y ya se reemplazaron por secretos efímeros.
+b50f0d47488fb2649ab3fcc941c522df360b262b:.github/workflows/ci.yml:generic-api-key:42
+b10e28a9ea83b59973aae18d04bf9203c2b360a6:.github/workflows/ci.yml:generic-api-key:41
+b10e28a9ea83b59973aae18d04bf9203c2b360a6:.github/workflows/ci.yml:generic-api-key:42
