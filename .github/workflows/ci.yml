@@ -62,6 +62,10 @@ jobs:
           # Misma fecha de demo que la app (docker-compose.yml) para que las suites cuadren con el seed.
           DEMO_FECHA: "2026-06-15"
         run: pnpm test
+      - name: Turnos under concurrency (50 bookings on 10 slots)
+        env:
+          DEMO_FECHA: "2026-06-15"
+        run: pnpm concurrencia
       - name: Start application
         env:
           TRUSTED_PROXY: "1"
