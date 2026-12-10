@@ -386,8 +386,36 @@ async function main() {
   const trasSalir = await llamar("POST", "/api/auth/renovar", cCiudadano);
   assert.equal(trasSalir.status, 401, `Una sesión cerrada no se renueva (dio ${trasSalir.status})`);
 
+  // 11. P2.1: los 401/403 del proxy quedan en la bitácora agrupados por origen: 20 rutas
+  //     distintas pedidas desde una misma IP (escaneo con diccionario) dejan un solo evento,
+  //     y la IP solo aparece como referencia de la bóveda, nunca en claro.
+  const letras = (n: number) => [...String(n)].map((d) => "abcdefghij"[Number(d)]).join("");
+  const token = Array.from({ length: 8 }, () => "abcdefghijklmnopqrstuvwxyz"[Math.floor(Math.random() * 26)]).join("");
+  const ipEscaneo = `198.51.100.${100 + Math.floor(Math.random() * 100)}`;
+  // /api/auth/me sin sesión (lo llama el cliente en cada página) no se registra: si lo hiciera,
+  // abriría la ventana de esta IP y las rutas del escaneo ya no dejarían su evento.
+  const yoAnonimo = await fetch(`${BASE_URL}/api/auth/me`, { headers: { "x-forwarded-for": ipEscaneo } });
+  assert.equal(yoAnonimo.status, 401, "/api/auth/me sin sesión sigue devolviendo 401");
+  for (let i = 0; i < 20; i++) {
+    const res = await fetch(`${BASE_URL}/api/escaneo-${token}-${letras(i)}`, {
+      headers: { "x-forwarded-for": ipEscaneo },
+    });
+    assert.equal(res.status, 401, `Un escaneo sin sesión debe recibir 401 (dio ${res.status})`);
+  }
+  type EventoBitacora = { tipo: string; datos: { ruta?: string; _boveda?: { ip?: string } } };
+  let delEscaneo: EventoBitacora[] = [];
+  for (let intento = 0; intento < 20 && delEscaneo.length === 0; intento++) {
+    const lista = await llamar("GET", "/api/auditoria/eventos", cAuditor);
+    delEscaneo = (lista.json as EventoBitacora[]).filter((e) => e.datos?.ruta?.startsWith(`/api/escaneo-${token}`));
+    if (delEscaneo.length === 0) await new Promise((r) => setTimeout(r, 250));
+  }
+  assert.equal(delEscaneo.length, 1, `20 rechazos de un origen deben dejar 1 evento (hay ${delEscaneo.length})`);
+  assert.equal(delEscaneo[0].tipo, "acceso.denegado");
+  assert.match(String(delEscaneo[0].datos._boveda?.ip), /^[0-9a-f]{64}$/, "La IP debe quedar como referencia de la bóveda");
+  assert.ok(!JSON.stringify(delEscaneo[0]).includes(ipEscaneo), "La IP no debe aparecer en claro en la bitácora");
+
   console.log(
-    `OK: ${paginasPersonal.length} páginas /staff, ${apisProtegidas.length} APIs sin sesión (401), ${casos403.length} pruebas RBAC (403), /interno (404), E10 + auditor 24 h, contención de usuario, cambio de clave, antifraude OTP/verify (429) y renovación de sesión verificados.`,
+    `OK: ${paginasPersonal.length} páginas /staff, ${apisProtegidas.length} APIs sin sesión (401), ${casos403.length} pruebas RBAC (403), /interno (404), E10 + auditor 24 h, contención de usuario, cambio de clave, antifraude OTP/verify (429), renovación de sesión y bitácora agrupada de 401/403 verificados.`,
   );
 }
 

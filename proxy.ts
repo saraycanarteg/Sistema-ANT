@@ -1,5 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { registrarDenegacion } from "@/lib/audit";
 import { apiError } from "@/lib/contracts";
+import { ipDe } from "@/lib/contracts/http";
 import {
   esRutaApiPublica,
   inicioDePersonal,
@@ -10,6 +12,25 @@ import {
 } from "@/lib/identity/acceso";
 import { MENSAJE_CAMBIO_CLAVE, SESSION_COOKIE_NAME, verificarSesionToken } from "@/lib/identity/jwt";
 
+// El cliente llama /api/auth/me al cargar cada página para saber si hay sesión: el 401 de un
+// visitante sin ingresar es tráfico normal, no un acceso denegado que valga la pena auditar.
+const RUTAS_SIN_REGISTRO_401: ReadonlySet<string> = new Set(["/api/auth/me"]);
+
+// Responde 401/403 y lo deja en la bitácora agrupado por origen (lib/audit/denegaciones.ts:
+// mil rechazos de un escaneo dejan dos eventos). registrarDenegacion nunca lanza ni espera.
+function rechazar(
+  req: NextRequest,
+  pathname: string,
+  codigo: "NO_AUTENTICADO" | "ACCESO_DENEGADO",
+  mensaje: string,
+  actor?: string,
+) {
+  if (codigo !== "NO_AUTENTICADO" || !RUTAS_SIN_REGISTRO_401.has(pathname)) {
+    registrarDenegacion({ codigo, ruta: pathname, ip: ipDe(req), actor });
+  }
+  return apiError(codigo, mensaje);
+}
+
 async function manejarRutaApi(req: NextRequest, pathname: string) {
   if (esRutaApiPublica(pathname, req.method)) {
     return NextResponse.next();
@@ -17,10 +38,10 @@ async function manejarRutaApi(req: NextRequest, pathname: string) {
   const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
   const payload = await verificarSesionToken(token);
   if (!payload) {
-    return apiError("NO_AUTENTICADO", "Debes iniciar sesión para continuar");
+    return rechazar(req, pathname, "NO_AUTENTICADO", "Debes iniciar sesión para continuar");
   }
   if (payload.cambioClave && !RUTAS_API_CON_CAMBIO_CLAVE.has(pathname)) {
-    return apiError("ACCESO_DENEGADO", MENSAJE_CAMBIO_CLAVE);
+    return rechazar(req, pathname, "ACCESO_DENEGADO", MENSAJE_CAMBIO_CLAVE, payload.sub);
   }
 
   const rolesPermitidos = rolesRequeridosParaApi(pathname, req.method);
@@ -31,7 +52,7 @@ async function manejarRutaApi(req: NextRequest, pathname: string) {
   const tieneRol = payload.roles.some((rol) => rolesPermitidos.includes(rol));
   const soloPersonal = !rolesPermitidos.includes("ciudadano");
   if (!tieneRol || (soloPersonal && !payload.mfa)) {
-    return apiError("ACCESO_DENEGADO", "No tienes permisos para realizar esta acción");
+    return rechazar(req, pathname, "ACCESO_DENEGADO", "No tienes permisos para realizar esta acción", payload.sub);
   }
   return NextResponse.next();
 }
