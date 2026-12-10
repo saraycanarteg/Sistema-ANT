@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { CalendarClock, CalendarDays, CalendarX2, Clock, Copy, MapPin, Printer } from "lucide-react";
+import { CalendarClock, CalendarDays, CalendarX2, Check, Clock, Copy, MapPin, Printer } from "lucide-react";
 import { Aviso } from "@/components/app/Aviso";
 import { Boton } from "@/components/app/Boton";
 import { Dialogo } from "@/components/app/Dialogo";
@@ -35,6 +35,14 @@ export function DetalleTurno() {
   const [dialogo, setDialogo] = useState<"reprogramar" | "cancelar" | "codigo" | null>(null);
   const [cancelando, setCancelando] = useState(false);
   const [error, setError] = useState<ErrorApi | null>(null);
+  const [copiado, setCopiado] = useState(false);
+
+  // La confirmación de copia vive en el mismo botón y vuelve sola a su texto.
+  useEffect(() => {
+    if (!copiado) return;
+    const t = setTimeout(() => setCopiado(false), 2500);
+    return () => clearTimeout(t);
+  }, [copiado]);
 
   if (carga.error) return <AvisoError error={carga.error} reintentar={carga.recargar} />;
   if (!carga.datos) return <Cargando texto="Cargando tu turno…" />;
@@ -49,7 +57,7 @@ export function DetalleTurno() {
   async function copiarCodigo() {
     try {
       await navigator.clipboard.writeText(turno.qr);
-      notificar("Código del QR copiado. En la sede se pega en lugar de escanear.", "info");
+      setCopiado(true);
     } catch {
       setDialogo("codigo");
     }
@@ -132,8 +140,8 @@ export function DetalleTurno() {
                     Cancelar turno
                   </Boton>
                   <Boton variante="contorno" onClick={() => void copiarCodigo()}>
-                    <Copy aria-hidden />
-                    Copiar código del QR
+                    {copiado ? <Check aria-hidden /> : <Copy aria-hidden />}
+                    <span aria-live="polite">{copiado ? "Código del QR copiado" : "Copiar código del QR"}</span>
                   </Boton>
                 </>
               )}
