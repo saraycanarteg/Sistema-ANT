@@ -103,4 +103,6 @@ export interface PuertoTurnos {
     operadorId: string,
   ): Promise<{ turnoId: string; tramiteId: string }>;
   listarDelDia(fecha: string): Promise<FilaDia[]>;
+  // Id del turno más reciente del trámite (vigente o ya usado), o null si nunca reservó.
+  turnoDe(tramiteId: string): Promise<string | null>;
 }
