@@ -42,7 +42,7 @@ export async function firmarSesionToken(payload: SessionTokenPayload, expiraEn?:
   const claims = payload.cambioClave
     ? { roles: payload.roles, mfa: payload.mfa, cc: true }
     : { roles: payload.roles, mfa: payload.mfa };
-  return new SignJWT(claims)
+  return await new SignJWT(claims)
     .setProtectedHeader({ alg: "HS256" })
     .setJti(payload.jti)
     .setSubject(payload.sub)
