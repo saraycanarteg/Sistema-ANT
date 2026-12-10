@@ -34,6 +34,13 @@ x-servicio: &servicio
     retries: 3
     start_period: 20s
 
+# Canal del OTP: solo donde corre identity (app monolito y el servicio identidad), para que
+# el token de la pasarela no llegue a los demás contenedores. Vacíos = "demo" con DEMO_FECHA.
+x-canal-otp: &canal-otp
+  OTP_CANAL: ${OTP_CANAL:-}
+  OTP_WEBHOOK_URL: ${OTP_WEBHOOK_URL:-}
+  OTP_WEBHOOK_TOKEN: ${OTP_WEBHOOK_TOKEN:-}
+
 x-entorno-servicio: &entorno-servicio
   <<: *entorno
   SERVICIO_TOKEN: ${SERVICIO_TOKEN:?falta en .env (ver .env.example)}
@@ -65,7 +72,7 @@ services:
         NEXT_PUBLIC_DEMO_FECHA: ${DEMO_FECHA:-2026-06-15}
     image: sistema-ant-app:local
     environment:
-      <<: *entorno
+      <<: [*entorno, *canal-otp]
       QR_SECRET: ${QR_SECRET:?falta en .env (ver .env.example)}
       VAULT_KEY: ${VAULT_KEY:?falta en .env (ver .env.example)}
       # Rol sin DDL con todos los esquemas (scripts/db/roles.ts), nunca el dueño "ant".
@@ -99,7 +106,7 @@ services:
   identidad:
     <<: *servicio
     environment:
-      <<: *entorno-servicio
+      <<: [*entorno-servicio, *canal-otp]
       SERVICIO: identidad
       DATABASE_URL: postgres://svc_identidad:${DB_PASSWORD_IDENTIDAD:?falta en .env (ver .env.example)}@db:5432/ant
 
