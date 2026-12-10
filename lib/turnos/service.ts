@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { antifraude } from "@/lib/antifraude";
 import { audit } from "@/lib/audit";
@@ -646,6 +646,17 @@ export async function consumirQR(
   });
 
   return { turnoId: turno.id, tramiteId: turno.tramiteId };
+}
+
+// El expediente lo usa para enlazar el turno: el más reciente del trámite, vigente o ya usado.
+export async function turnoDe(tramiteId: string): Promise<string | null> {
+  const [fila] = await db
+    .select({ id: turnosTabla.id })
+    .from(turnosTabla)
+    .where(eq(turnosTabla.tramiteId, tramiteId))
+    .orderBy(desc(turnosTabla.creadoEn))
+    .limit(1);
+  return fila?.id ?? null;
 }
 
 export async function listarDelDia(fecha: string): Promise<FilaDia[]> {
