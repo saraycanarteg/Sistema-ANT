@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { CalendarClock, CalendarDays, CalendarX2, Clock, MapPin, Printer } from "lucide-react";
+import { CalendarClock, CalendarDays, CalendarX2, Clock, Copy, MapPin, Printer } from "lucide-react";
 import { Aviso } from "@/components/app/Aviso";
 import { Boton } from "@/components/app/Boton";
 import { Dialogo } from "@/components/app/Dialogo";
@@ -32,7 +32,7 @@ export function DetalleTurno() {
     const [tramite, sedes] = await Promise.all([api.tramites.get(turno.tramiteId), api.turnos.sedes(turno.tramiteId)]);
     return { turno, tramite, sedes };
   }, id);
-  const [dialogo, setDialogo] = useState<"reprogramar" | "cancelar" | null>(null);
+  const [dialogo, setDialogo] = useState<"reprogramar" | "cancelar" | "codigo" | null>(null);
   const [cancelando, setCancelando] = useState(false);
   const [error, setError] = useState<ErrorApi | null>(null);
 
@@ -43,6 +43,17 @@ export function DetalleTurno() {
   const max = MUNICIPIOS[tramite.municipioId].maxReprogramaciones;
   const quedan = max - turno.reprogramaciones;
   const vigente = turno.estado === "vigente";
+
+  // En la sede el operador escanea el QR; sin lector, pega este mismo código. Si el navegador no
+  // deja copiar (http fuera de localhost), se muestra para copiarlo a mano.
+  async function copiarCodigo() {
+    try {
+      await navigator.clipboard.writeText(turno.qr);
+      notificar("Código del QR copiado. En la sede se pega en lugar de escanear.", "info");
+    } catch {
+      setDialogo("codigo");
+    }
+  }
 
   async function cancelar() {
     setCancelando(true);
@@ -120,6 +131,10 @@ export function DetalleTurno() {
                     <CalendarX2 aria-hidden />
                     Cancelar turno
                   </Boton>
+                  <Boton variante="contorno" onClick={() => void copiarCodigo()}>
+                    <Copy aria-hidden />
+                    Copiar código del QR
+                  </Boton>
                 </>
               )}
               <Boton variante="contorno" onClick={() => window.print()}>
@@ -147,6 +162,11 @@ export function DetalleTurno() {
             }}
           />
         )}
+      </Dialogo>
+
+      <Dialogo abierto={dialogo === "codigo"} titulo="Código del QR" alCerrar={() => setDialogo(null)}>
+        <p>Es el mismo dato que lleva el QR. Selecciónalo y cópialo si en la sede no hay lector.</p>
+        <p className="mt-3 rounded-lg border border-borde bg-superficie p-3 font-mono text-[13px] break-all select-all">{turno.qr}</p>
       </Dialogo>
 
       <Dialogo
