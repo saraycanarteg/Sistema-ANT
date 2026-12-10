@@ -61,14 +61,11 @@ export function crearAgrupador(opciones: {
   const ventanas = new Map<string, Ventana>();
 
   // Ni un fallo síncrono ni una promesa rechazada de la auditoría salen de aquí.
+  // Dentro de una función async, un throw síncrono también se vuelve promesa rechazada:
+  // un solo .catch cubre los dos casos. La auditoría caída no tumba la respuesta 401/403.
   const emitir = (e: Parameters<PuertoAudit["emit"]>[0]) => {
-    let pendiente: Promise<void>;
-    try {
-      pendiente = Promise.resolve(opciones.emitir(e));
-    } catch {
-      return; // la auditoría no disponible no debe tumbar la respuesta 401/403
-    }
-    pendiente.catch(() => {});
+    const enviar = async () => opciones.emitir(e);
+    enviar().catch(() => {});
   };
 
   const cerrar = (clave: string, v: Ventana) => {
