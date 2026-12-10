@@ -18,7 +18,7 @@ export const GET = conErrores(async (req: Request, ctx: { params: Promise<{ plac
   const evalAnti = await antifraude.evaluar({
     accion: "consulta_historica",
     ip,
-    cedula: sesion.cedula,
+    cedula: sesion.cedula || undefined,
   });
   if (!evalAnti.permitido) {
     throw new ErrorDominio(

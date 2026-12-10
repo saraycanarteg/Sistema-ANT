@@ -2,6 +2,7 @@ import { z } from "zod";
 import { audit } from "@/lib/audit";
 import {
   ErrorDominio,
+  hoy,
   type Matricula,
   type Tramite,
   type Vehiculo,
@@ -63,6 +64,14 @@ export async function cerrarMatricula(
         "El código QR consumido no corresponde a este trámite",
       );
     }
+  }
+
+  const vigente = await obtenerMatriculaVigentePorPlaca(tramite.placa);
+  if (vigente && vigente.anio === hoy().getFullYear()) {
+    throw new ErrorDominio(
+      "TRANSICION_INVALIDA",
+      "El vehículo ya cuenta con una matrícula vigente para este año",
+    );
   }
 
   const enCierre = await tramites.setEstado(tramiteId, "cierre_solicitado", operadorId);
