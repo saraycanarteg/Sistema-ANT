@@ -1,7 +1,7 @@
 import { decodeJwt } from "jose";
 import { ErrorDominio, type Rol, type Sesion } from "@/lib/contracts";
 import { extraerCookieDeRequest, SESSION_COOKIE_NAME, verificarSesionToken } from "./jwt";
-import { exigirRoles } from "./service";
+import { exigirClaveVigente, exigirRoles } from "./service";
 
 // Respaldo de requireSession cuando el servicio de identidad no responde: los demás
 // servicios validan solo el JWT (firma, vencimiento, roles y MFA) y siguen atendiendo.
@@ -14,6 +14,7 @@ export async function sesionPorToken(req: Request, rolesRequeridos?: Rol[]): Pro
   if (!token || !payload) {
     throw new ErrorDominio("NO_AUTENTICADO", "Debes iniciar sesión para continuar");
   }
+  exigirClaveVigente(payload.cambioClave === true, rolesRequeridos);
   exigirRoles(payload.roles, payload.mfa, rolesRequeridos);
 
   const { exp } = decodeJwt(token);
