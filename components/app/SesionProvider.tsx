@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api } from "@/lib/api";
+import { api, ErrorApi } from "@/lib/api";
 import type { Rol, Sesion } from "@/lib/contracts";
 
 interface SesionContexto {
@@ -47,6 +47,25 @@ export function SesionProvider({ children }: { children: React.ReactNode }) {
       .catch(() => setSesion(null))
       .finally(() => setCargando(false));
   }, []);
+
+  // Renovación mientras se usa: un poco después de la mitad de lo que le queda al token (antes el
+  // servidor no renueva). Solo un 401 cierra la sesión local; con identidad caída (503) o sin red
+  // se ignora y el token sigue hasta su vencimiento, así el modo degradado no saca a nadie.
+  useEffect(() => {
+    if (!sesion) return;
+    const restante = new Date(sesion.expiraEn).getTime() - Date.now();
+    const t = setTimeout(
+      () =>
+        api.auth
+          .renovar()
+          .then(setSesion)
+          .catch((e: unknown) => {
+            if (e instanceof ErrorApi && e.status === 401) setSesion(null);
+          }),
+      Math.max(restante / 2 + 5_000, 5_000),
+    );
+    return () => clearTimeout(t);
+  }, [sesion]);
 
   const salir = useCallback(async () => {
     const eraPersonal = Boolean(sesion && !sesion.roles.includes("ciudadano"));
