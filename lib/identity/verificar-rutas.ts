@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomInt } from "node:crypto";
 import { CLAVE_PERSONAL_DEMO, OTP_DEMO } from "@/lib/contracts/seed";
 
 // Verifica que ninguna ruta de personal quede abierta:
@@ -390,25 +391,35 @@ async function main() {
   //     distintas pedidas desde una misma IP (escaneo con diccionario) dejan un solo evento,
   //     y la IP solo aparece como referencia de la bóveda, nunca en claro.
   const letras = (n: number) => [...String(n)].map((d) => "abcdefghij"[Number(d)]).join("");
-  const token = Array.from({ length: 8 }, () => "abcdefghijklmnopqrstuvwxyz"[Math.floor(Math.random() * 26)]).join("");
-  const ipEscaneo = `198.51.100.${100 + Math.floor(Math.random() * 100)}`;
+  // Solo letras: un segmento con dígitos lo normaliza el agrupador a ":id".
+  const token = Array.from({ length: 8 }, () => String.fromCharCode(97 + randomInt(26))).join("");
+  const ipEscaneo = `198.51.100.${randomInt(100, 200)}`;
   // /api/auth/me sin sesión (lo llama el cliente en cada página) no se registra: si lo hiciera,
   // abriría la ventana de esta IP y las rutas del escaneo ya no dejarían su evento.
   const yoAnonimo = await fetch(`${BASE_URL}/api/auth/me`, { headers: { "x-forwarded-for": ipEscaneo } });
   assert.equal(yoAnonimo.status, 401, "/api/auth/me sin sesión sigue devolviendo 401");
-  for (let i = 0; i < 20; i++) {
-    const res = await fetch(`${BASE_URL}/api/escaneo-${token}-${letras(i)}`, {
-      headers: { "x-forwarded-for": ipEscaneo },
-    });
-    assert.equal(res.status, 401, `Un escaneo sin sesión debe recibir 401 (dio ${res.status})`);
-  }
+  const respuestasEscaneo = await Promise.all(
+    Array.from({ length: 20 }, (_, i) =>
+      fetch(`${BASE_URL}/api/escaneo-${token}-${letras(i)}`, { headers: { "x-forwarded-for": ipEscaneo } }),
+    ),
+  );
+  assert.deepEqual(
+    respuestasEscaneo.map((r) => r.status),
+    Array(20).fill(401),
+    "Un escaneo sin sesión debe recibir 401 en todas las rutas",
+  );
   type EventoBitacora = { tipo: string; datos: { ruta?: string; _boveda?: { ip?: string } } };
-  let delEscaneo: EventoBitacora[] = [];
-  for (let intento = 0; intento < 20 && delEscaneo.length === 0; intento++) {
+  // El evento se escribe sin esperar a la respuesta: se consulta hasta que aparezca (5 s como máximo).
+  const eventosDelEscaneo = async (intentosRestantes: number): Promise<EventoBitacora[]> => {
     const lista = await llamar("GET", "/api/auditoria/eventos", cAuditor);
-    delEscaneo = (lista.json as EventoBitacora[]).filter((e) => e.datos?.ruta?.startsWith(`/api/escaneo-${token}`));
-    if (delEscaneo.length === 0) await new Promise((r) => setTimeout(r, 250));
-  }
+    const encontrados = (lista.json as EventoBitacora[]).filter((e) =>
+      e.datos?.ruta?.startsWith(`/api/escaneo-${token}`),
+    );
+    if (encontrados.length > 0 || intentosRestantes <= 1) return encontrados;
+    await new Promise((r) => setTimeout(r, 250));
+    return eventosDelEscaneo(intentosRestantes - 1);
+  };
+  const delEscaneo = await eventosDelEscaneo(20);
   assert.equal(delEscaneo.length, 1, `20 rechazos de un origen deben dejar 1 evento (hay ${delEscaneo.length})`);
   assert.equal(delEscaneo[0].tipo, "acceso.denegado");
   assert.match(String(delEscaneo[0].datos._boveda?.ip), /^[0-9a-f]{64}$/, "La IP debe quedar como referencia de la bóveda");
