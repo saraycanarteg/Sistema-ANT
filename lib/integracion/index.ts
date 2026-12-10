@@ -119,6 +119,18 @@ export async function obtenerMatriculaPorTramite(tramiteId: string): Promise<Mat
   return fila ? filaAMatricula(fila) : null;
 }
 
+// Anulación tras excepción aprobada (registro valida el trámite y la excepción). Idempotente:
+// si ya estaba anulada, la devuelve igual para que un reintento pueda terminar el trámite.
+export async function anularMatriculaDeTramite(tramiteId: string): Promise<Matricula | null> {
+  const [anulada] = await db
+    .update(matriculas)
+    .set({ estado: "anulada" })
+    .where(and(eq(matriculas.tramiteId, tramiteId), eq(matriculas.estado, "vigente")))
+    .returning();
+  if (anulada) return filaAMatricula(anulada);
+  return obtenerMatriculaPorTramite(tramiteId);
+}
+
 export async function obtenerMatriculaVigentePorPlaca(placa: string): Promise<Matricula | null> {
   const [fila] = await db
     .select()
