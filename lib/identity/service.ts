@@ -19,6 +19,7 @@ import {
   extraerCookieDeRequest,
   firmarSesionToken,
   MENSAJE_CAMBIO_CLAVE,
+  SESION_DURACION_MAXIMA_SECONDS,
   SESSION_COOKIE_NAME,
   SESSION_TTL_SECONDS,
   verificarSesionToken,
@@ -84,14 +85,14 @@ export function esPeticionHttps(req: Request): boolean {
   return req.url.startsWith("https://");
 }
 
-/** Opciones de la cookie de sesión, iguales al ingresar y al cambiar la clave. */
-export function opcionesCookieSesion(req: Request) {
+/** Opciones de la cookie de sesión al ingresar, cambiar la clave o renovar (vence con el token). */
+export function opcionesCookieSesion(req: Request, expiraEn?: Date) {
   return {
     httpOnly: true,
     sameSite: "lax" as const,
     secure: esPeticionHttps(req),
     path: "/",
-    maxAge: SESSION_TTL_SECONDS,
+    maxAge: expiraEn ? Math.max(0, Math.ceil((expiraEn.getTime() - Date.now()) / 1000)) : SESSION_TTL_SECONDS,
   };
 }
 
@@ -383,7 +384,7 @@ async function abrirSesion(
   });
 
   const roles = usuario.roles as Rol[];
-  const token = await firmarSesionToken({ jti: sesionId, sub: usuario.id, roles, mfa, cambioClave });
+  const token = await firmarSesionToken({ jti: sesionId, sub: usuario.id, roles, mfa, cambioClave }, expiraEn);
 
   const sesion: Sesion = {
     usuarioId: usuario.id,
@@ -469,6 +470,55 @@ export async function obtenerSesion(req: Request, rolesRequeridos?: Rol[]): Prom
     mfa: registro.sesion.mfa,
     expiraEn: registro.sesion.expiraEn.toISOString(),
   };
+}
+
+/**
+ * Nueva expiración al renovar, o null si no corresponde. Solo se renueva en la segunda mitad de
+ * la vida del token (si el cliente insiste antes no hay escrituras ni eventos) y nunca más allá
+ * de creadaEn + SESION_DURACION_MAXIMA_SECONDS.
+ */
+export function calcularRenovacion(sesion: { creadaEn: Date; expiraEn: Date }, ahora: Date): Date | null {
+  const restanteMs = sesion.expiraEn.getTime() - ahora.getTime();
+  if (restanteMs > (SESSION_TTL_SECONDS * 1000) / 2) return null;
+  const topeMs = sesion.creadaEn.getTime() + SESION_DURACION_MAXIMA_SECONDS * 1000;
+  const propuestaMs = Math.min(ahora.getTime() + SESSION_TTL_SECONDS * 1000, topeMs);
+  return propuestaMs > sesion.expiraEn.getTime() ? new Date(propuestaMs) : null;
+}
+
+// Renovación de la sesión (P2.1 del plan de seguridad). Pasa por la base como requireSession:
+// una sesión revocada o una cuenta suspendida o bloqueada no se renueva, y el token nuevo lleva
+// los roles y el cambio de clave pendiente que tenga la cuenta ahora. Mismo jti: cerrar sesión
+// o el kill-switch siguen revocándola. Devuelve token null si todavía no toca renovar.
+export async function renovarSesion(req: Request): Promise<{ sesion: Sesion; token: string | null }> {
+  const { sesion: fila, usuario, ahora } = await cargarSesionVigente(req);
+  const roles = usuario.roles as Rol[];
+  const base = { usuarioId: usuario.id, cedula: usuario.cedula, nombre: usuario.nombre, roles, mfa: fila.mfa };
+
+  const expiraEn = calcularRenovacion(fila, ahora);
+  if (!expiraEn) {
+    return { sesion: { ...base, expiraEn: fila.expiraEn.toISOString() }, token: null };
+  }
+
+  const renovada = await db
+    .update(sesiones)
+    .set({ expiraEn })
+    .where(and(eq(sesiones.id, fila.id), isNull(sesiones.revocadaEn)))
+    .returning({ id: sesiones.id });
+  if (renovada.length === 0) {
+    throw new ErrorDominio("NO_AUTENTICADO", "Sesión expirada o cerrada");
+  }
+
+  const cambioClave = fila.mfa && exigeCambioClave(usuario);
+  const token = await firmarSesionToken(
+    { jti: fila.id, sub: usuario.id, roles, mfa: fila.mfa, cambioClave },
+    expiraEn,
+  );
+  await audit.emit({
+    tipo: "auth.sesion_renovada",
+    actor: usuario.id,
+    datos: { expiraEn: expiraEn.toISOString(), cambioClave },
+  });
+  return { sesion: { ...base, expiraEn: expiraEn.toISOString() }, token };
 }
 
 // Cambio de contraseña del propio personal. Funciona también con el cambio pendiente: es lo

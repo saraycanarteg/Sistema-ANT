@@ -398,8 +398,9 @@ export default function StaffExcepcionesPage() {
               </form>
             ) : (
               <Aviso tono="info" titulo="Vista de auditoría">
-                El rol auditor no crea ni aprueba excepciones; registra la revisión posterior
-                obligatoria (≤ 24 h) sobre cada excepción aprobada (2/2).
+                El rol auditor no aprueba excepciones ni las crea desde aquí: solo abre anulaciones
+                de matrícula desde Conciliación. Registra la revisión posterior obligatoria (≤ 24 h)
+                sobre cada excepción aprobada (2/2), salvo las que abrió él mismo.
               </Aviso>
             )}
           </Tarjeta>

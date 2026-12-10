@@ -2,7 +2,12 @@ import { SignJWT, jwtVerify } from "jose";
 import type { Rol } from "@/lib/contracts";
 
 export const SESSION_COOKIE_NAME = "ant_session";
+// Vida del token. Mientras se usa, el cliente lo renueva con POST /api/auth/renovar; sin
+// identidad no hay renovación, así que en modo degradado una sesión revocada sirve como
+// máximo este tiempo (P2.1 del plan de seguridad).
 export const SESSION_TTL_SECONDS = 30 * 60;
+// Tope de una sesión aunque se renueve: una jornada. Después hay que ingresar otra vez.
+export const SESION_DURACION_MAXIMA_SECONDS = 8 * 60 * 60;
 export const MENSAJE_CAMBIO_CLAVE = "Debes cambiar tu contraseña antes de continuar";
 
 export interface SessionTokenPayload {
@@ -32,16 +37,17 @@ export function getSessionSecretKey(): Uint8Array {
   return cachedSecretKey;
 }
 
-export async function firmarSesionToken(payload: SessionTokenPayload): Promise<string> {
+/** Firma el token de sesión; `expiraEn` debe coincidir con identidad.sesiones.expiraEn. */
+export async function firmarSesionToken(payload: SessionTokenPayload, expiraEn?: Date): Promise<string> {
   const claims = payload.cambioClave
     ? { roles: payload.roles, mfa: payload.mfa, cc: true }
     : { roles: payload.roles, mfa: payload.mfa };
-  return new SignJWT(claims)
+  return await new SignJWT(claims)
     .setProtectedHeader({ alg: "HS256" })
     .setJti(payload.jti)
     .setSubject(payload.sub)
     .setIssuedAt()
-    .setExpirationTime(`${SESSION_TTL_SECONDS}s`)
+    .setExpirationTime(expiraEn ? Math.floor(expiraEn.getTime() / 1000) : `${SESSION_TTL_SECONDS}s`)
     .sign(getSessionSecretKey());
 }
 

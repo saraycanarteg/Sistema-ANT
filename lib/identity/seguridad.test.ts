@@ -1,16 +1,27 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { join, relative, sep } from "node:path";
 import test from "node:test";
+import { decodeJwt } from "jose";
 import { ErrorDominio, type Rol } from "@/lib/contracts";
 import { CLAVE_PERSONAL_DEMO, OTP_DEMO } from "@/lib/contracts/seed";
 import { esHorarioLaboralRtv } from "@/lib/rtv/service";
+import { esRutaApiPublica, RUTAS_API_CON_CAMBIO_CLAVE, rolesRequeridosParaApi } from "./acceso";
 import { obtenerCanalOtp } from "./canal-otp";
 import { incumplimientosClave } from "./clave";
-import { firmarSesionToken, getSessionSecretKey, SESSION_COOKIE_NAME, verificarSesionToken } from "./jwt";
+import {
+  firmarSesionToken,
+  getSessionSecretKey,
+  SESION_DURACION_MAXIMA_SECONDS,
+  SESSION_COOKIE_NAME,
+  SESSION_TTL_SECONDS,
+  verificarSesionToken,
+} from "./jwt";
 import { sesionPorToken } from "./respaldo";
-import { exigirClaveVigente } from "./service";
+import { calcularRenovacion, exigirClaveVigente } from "./service";
 
 test("P0.3: SESSION_SECRET ausente o menor a 32 bytes lanza error al primer uso", () => {
   const original = process.env.SESSION_SECRET;
@@ -203,4 +214,100 @@ test("P0.3: con cambio de clave pendiente la sesión solo sirve para consultarse
     if (original === undefined) delete process.env.SESSION_SECRET;
     else process.env.SESSION_SECRET = original;
   }
+});
+
+// --- P2.1: renovación de la sesión con tope absoluto ---
+
+test("P2.1: la sesión se renueva solo en la segunda mitad del token y nunca pasa el tope de la jornada", () => {
+  const ahora = new Date("2026-06-15T15:00:00Z");
+  const min = (n: number) => n * 60_000;
+  const ttl = SESSION_TTL_SECONDS * 1000;
+  const tope = SESION_DURACION_MAXIMA_SECONDS * 1000;
+  const sesion = (creadaHaceMs: number, restanteMs: number) => ({
+    creadaEn: new Date(ahora.getTime() - creadaHaceMs),
+    expiraEn: new Date(ahora.getTime() + restanteMs),
+  });
+
+  // Recién abierta: todavía no toca (sin escrituras ni eventos si el cliente insiste).
+  assert.equal(calcularRenovacion(sesion(0, ttl), ahora), null);
+  assert.equal(calcularRenovacion(sesion(min(1), ttl / 2 + 1000), ahora), null);
+
+  // Segunda mitad: vuelve a durar un TTL completo desde ahora.
+  assert.deepEqual(calcularRenovacion(sesion(min(20), ttl - min(20)), ahora), new Date(ahora.getTime() + ttl));
+
+  // Cerca del tope: se recorta a creadaEn + duración máxima.
+  const casiTope = sesion(tope - min(20), min(10));
+  assert.deepEqual(calcularRenovacion(casiTope, ahora), new Date(casiTope.creadaEn.getTime() + tope));
+
+  // En el tope o vencida: no se renueva; hay que ingresar otra vez.
+  assert.equal(calcularRenovacion(sesion(tope - min(5), min(5)), ahora), null);
+  assert.equal(calcularRenovacion(sesion(tope + min(1), -min(1)), ahora), null);
+});
+
+test("P2.1: el token vence en la misma fecha que la sesión en la base", async () => {
+  const original = process.env.SESSION_SECRET;
+  process.env.SESSION_SECRET = randomBytes(32).toString("hex");
+  try {
+    const expiraEn = new Date(Date.now() + 7 * 60_000);
+    const token = await firmarSesionToken({ jti: "s-1", sub: "p-rtv1", roles: ["rtv"], mfa: true }, expiraEn);
+    assert.equal(decodeJwt(token).exp, Math.floor(expiraEn.getTime() / 1000));
+
+    const vencido = await firmarSesionToken(
+      { jti: "s-1", sub: "p-rtv1", roles: ["rtv"], mfa: true },
+      new Date(Date.now() - 1000),
+    );
+    assert.equal(await verificarSesionToken(vencido), null);
+  } finally {
+    if (original === undefined) delete process.env.SESSION_SECRET;
+    else process.env.SESSION_SECRET = original;
+  }
+});
+
+// --- Defensa en profundidad: matriz de /api/* en el proxy ---
+
+function rutasApi(): { ruta: string; metodos: string[] }[] {
+  const raiz = join(process.cwd(), "app", "api");
+  const encontradas: { ruta: string; metodos: string[] }[] = [];
+  const recorrer = (dir: string) => {
+    for (const entrada of readdirSync(dir, { withFileTypes: true })) {
+      const camino = join(dir, entrada.name);
+      if (entrada.isDirectory()) recorrer(camino);
+      else if (entrada.name === "route.ts") {
+        const segmentos = relative(raiz, dir).split(sep).filter(Boolean);
+        // Un valor de ejemplo por segmento dinámico ([id], [placa], [turnoId]).
+        const ruta = `/api/${segmentos.map((s) => (s.startsWith("[") ? "x1" : s)).join("/")}`;
+        const metodos = [
+          ...readFileSync(camino, "utf8").matchAll(/export (?:const|async function) (GET|POST|PUT|PATCH|DELETE)\b/g),
+        ].map((m) => m[1]);
+        encontradas.push({ ruta, metodos });
+      }
+    }
+  };
+  recorrer(raiz);
+  return encontradas;
+}
+
+test("Defensa en profundidad: toda ruta de app/api es pública o tiene regla de roles en el proxy", () => {
+  const rutas = rutasApi();
+  assert.ok(rutas.length > 40, `se esperaban más de 40 rutas en app/api (hay ${rutas.length})`);
+
+  const sinRegla = rutas.flatMap(({ ruta, metodos }) =>
+    metodos.filter((m) => !esRutaApiPublica(ruta, m) && !rolesRequeridosParaApi(ruta, m)).map((m) => `${m} ${ruta}`),
+  );
+  assert.deepEqual(
+    sinRegla,
+    [],
+    "Estas rutas no tienen regla en el proxy. Agrégalas a REGLAS_API (o a las públicas) en lib/identity/acceso.ts",
+  );
+
+  // Las tres rutas que antes solo protegía su handler.
+  for (const ruta of ["/api/tramites/x1", "/api/turnos/x1", "/api/pagos/prevalidar"]) {
+    assert.deepEqual(rolesRequeridosParaApi(ruta, "GET"), ["ciudadano", "rtv", "ventanilla", "supervisor", "auditor"]);
+  }
+  // Las rutas fijas de turnos y trámites conservan su regla propia.
+  assert.deepEqual(rolesRequeridosParaApi("/api/turnos/del-dia", "GET"), ["rtv", "ventanilla", "supervisor", "auditor"]);
+  assert.deepEqual(rolesRequeridosParaApi("/api/tramites/mis", "GET"), ["ciudadano"]);
+
+  // Con cambio de clave pendiente la sesión se puede renovar (conserva la marca "cc").
+  assert.ok(RUTAS_API_CON_CAMBIO_CLAVE.has("/api/auth/renovar"));
 });

@@ -1,112 +1,34 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { apiError, type Rol } from "@/lib/contracts";
+import { registrarDenegacion } from "@/lib/audit";
+import { apiError } from "@/lib/contracts";
+import { ipDe } from "@/lib/contracts/http";
+import {
+  esRutaApiPublica,
+  inicioDePersonal,
+  ROLES_PERSONAL,
+  RUTAS_API_CON_CAMBIO_CLAVE,
+  rolesRequeridosParaApi,
+  rolesRequeridosParaStaff,
+} from "@/lib/identity/acceso";
 import { MENSAJE_CAMBIO_CLAVE, SESSION_COOKIE_NAME, verificarSesionToken } from "@/lib/identity/jwt";
 
-const ROLES_PERSONAL: ReadonlySet<Rol> = new Set(["rtv", "ventanilla", "supervisor", "auditor"]);
+// El cliente llama /api/auth/me al cargar cada página para saber si hay sesión: el 401 de un
+// visitante sin ingresar es tráfico normal, no un acceso denegado que valga la pena auditar.
+const RUTAS_SIN_REGISTRO_401: ReadonlySet<string> = new Set(["/api/auth/me"]);
 
-// Con el cambio de clave pendiente (claim "cc" del JWT) solo se puede consultar la sesión,
-// cambiar la clave o salir; las páginas /staff/* llevan al formulario de cambio.
-const RUTAS_API_CON_CAMBIO_CLAVE = new Set(["/api/auth/me", "/api/auth/clave"]);
-
-const INICIO_POR_ROL: Record<Rol, string> = {
-  ciudadano: "/tramites",
-  rtv: "/staff/rtv",
-  ventanilla: "/staff/ventanilla",
-  supervisor: "/staff",
-  auditor: "/staff/auditoria",
-};
-
-const ROLES_POR_PAGINA_STAFF: [string, readonly Rol[]][] = [
-  ["/staff/rtv", ["rtv", "supervisor", "auditor"]],
-  ["/staff/ventanilla", ["ventanilla", "supervisor"]],
-  ["/staff/turnos", ["supervisor"]],
-  ["/staff/pagos", ["supervisor"]],
-  ["/staff/integracion", ["supervisor"]],
-  ["/staff/historico", ["ventanilla", "supervisor", "auditor"]],
-  ["/staff/excepciones", ["ventanilla", "supervisor", "auditor"]],
-  ["/staff/auditoria", ["auditor", "supervisor"]],
-  ["/staff/privacidad", ["auditor"]],
-  ["/staff/cuentas", ["supervisor"]],
-  ["/staff", ["supervisor"]],
-];
-
-const RUTAS_API_GET_PUBLICAS = new Set([
-  "/api/salud",
-  "/api/turnos/tablero",
-  "/api/turnos/sedes",
-  "/api/pagos/calendario",
-  "/api/integracion/estado",
-]);
-
-const RUTAS_API_POST_PUBLICAS = new Set([
-  "/api/auth/otp",
-  "/api/auth/verify",
-  "/api/auth/logout",
-  "/api/privacidad/solicitudes",
-]);
-
-interface ReglaApi {
-  match: (pathname: string, method: string) => boolean;
-  roles: readonly Rol[];
-}
-
-const REGLAS_API: readonly ReglaApi[] = [
-  { match: (p) => p === "/api/auth/usuarios" || p.startsWith("/api/auth/usuarios/"), roles: ["supervisor"] },
-  { match: (p) => p === "/api/auth/clave", roles: ["rtv", "ventanilla", "supervisor", "auditor"] },
-  { match: (p) => p === "/api/rtv/dia", roles: ["rtv", "supervisor", "auditor"] },
-  { match: (p) => p.startsWith("/api/rtv/"), roles: ["rtv"] },
-  { match: (p) => p.startsWith("/api/excepciones/") && p.endsWith("/aprobar"), roles: ["supervisor"] },
-  { match: (p) => p.startsWith("/api/excepciones/") && p.endsWith("/revisar"), roles: ["auditor"] },
-  { match: (p, m) => p === "/api/excepciones" && m === "GET", roles: ["ventanilla", "supervisor", "auditor"] },
-  { match: (p, m) => p === "/api/excepciones" && m === "POST", roles: ["ventanilla", "supervisor"] },
-  { match: (p) => p === "/api/registro/cierre", roles: ["ventanilla", "supervisor"] },
-  { match: (p) => p.startsWith("/api/registro/historico/"), roles: ["ventanilla", "supervisor", "auditor"] },
-  { match: (p) => p === "/api/integracion/outbox", roles: ["supervisor", "auditor"] },
-  { match: (p) => p === "/api/integracion/legado" || p === "/api/integracion/procesar", roles: ["supervisor"] },
-  { match: (p) => p === "/api/pagos/dia", roles: ["supervisor", "auditor"] },
-  { match: (p) => p === "/api/pagos/fuentes", roles: ["supervisor"] },
-  { match: (p) => p === "/api/pagos/ordenes" || p.startsWith("/api/pagos/ordenes/"), roles: ["ciudadano"] },
-  { match: (p) => p === "/api/turnos/del-dia", roles: ["rtv", "ventanilla", "supervisor", "auditor"] },
-  { match: (p) => p === "/api/turnos/capacidad", roles: ["supervisor"] },
-  { match: (p) => p === "/api/turnos/slots", roles: ["ciudadano"] },
-  { match: (p, m) => p === "/api/turnos" && m === "POST", roles: ["ciudadano"] },
-  {
-    match: (p) =>
-      p.startsWith("/api/turnos/") &&
-      (p.endsWith("/cancelar") || p.endsWith("/reprogramar") || p.endsWith("/lista-espera")),
-    roles: ["ciudadano"],
-  },
-  { match: (p) => p === "/api/tramites/mis", roles: ["ciudadano"] },
-  { match: (p, m) => p === "/api/tramites" && m === "POST", roles: ["ciudadano"] },
-  { match: (p) => p.startsWith("/api/auditoria/"), roles: ["auditor", "supervisor"] },
-  { match: (p) => p.startsWith("/api/privacidad/solicitudes"), roles: ["auditor"] },
-];
-
-function esRutaApiPublica(pathname: string, method: string): boolean {
-  if (method === "GET" && RUTAS_API_GET_PUBLICAS.has(pathname)) return true;
-  if (method === "POST" && RUTAS_API_POST_PUBLICAS.has(pathname)) return true;
-  return false;
-}
-
-function rolesRequeridosParaApi(pathname: string, method: string): readonly Rol[] | null {
-  const regla = REGLAS_API.find((r) => r.match(pathname, method));
-  return regla ? regla.roles : null;
-}
-
-function rolesRequeridosParaStaff(pathname: string): readonly Rol[] | null {
-  for (const [prefijo, roles] of ROLES_POR_PAGINA_STAFF) {
-    if (prefijo === "/staff") {
-      if (pathname === "/staff") return roles;
-      continue;
-    }
-    if (pathname === prefijo || pathname.startsWith(`${prefijo}/`)) return roles;
+// Responde 401/403 y lo deja en la bitácora agrupado por origen (lib/audit/denegaciones.ts:
+// mil rechazos de un escaneo dejan dos eventos). registrarDenegacion nunca lanza ni espera.
+function rechazar(
+  req: NextRequest,
+  pathname: string,
+  codigo: "NO_AUTENTICADO" | "ACCESO_DENEGADO",
+  mensaje: string,
+  actor?: string,
+) {
+  if (codigo !== "NO_AUTENTICADO" || !RUTAS_SIN_REGISTRO_401.has(pathname)) {
+    registrarDenegacion({ codigo, ruta: pathname, ip: ipDe(req), actor });
   }
-  return null;
-}
-
-function inicioDePersonal(roles: readonly Rol[]): string {
-  const rolPersonal = roles.find((r) => ROLES_PERSONAL.has(r));
-  return rolPersonal ? INICIO_POR_ROL[rolPersonal] : "/staff/ingresar";
+  return apiError(codigo, mensaje);
 }
 
 async function manejarRutaApi(req: NextRequest, pathname: string) {
@@ -116,10 +38,10 @@ async function manejarRutaApi(req: NextRequest, pathname: string) {
   const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
   const payload = await verificarSesionToken(token);
   if (!payload) {
-    return apiError("NO_AUTENTICADO", "Debes iniciar sesión para continuar");
+    return rechazar(req, pathname, "NO_AUTENTICADO", "Debes iniciar sesión para continuar");
   }
   if (payload.cambioClave && !RUTAS_API_CON_CAMBIO_CLAVE.has(pathname)) {
-    return apiError("ACCESO_DENEGADO", MENSAJE_CAMBIO_CLAVE);
+    return rechazar(req, pathname, "ACCESO_DENEGADO", MENSAJE_CAMBIO_CLAVE, payload.sub);
   }
 
   const rolesPermitidos = rolesRequeridosParaApi(pathname, req.method);
@@ -130,7 +52,7 @@ async function manejarRutaApi(req: NextRequest, pathname: string) {
   const tieneRol = payload.roles.some((rol) => rolesPermitidos.includes(rol));
   const soloPersonal = !rolesPermitidos.includes("ciudadano");
   if (!tieneRol || (soloPersonal && !payload.mfa)) {
-    return apiError("ACCESO_DENEGADO", "No tienes permisos para realizar esta acción");
+    return rechazar(req, pathname, "ACCESO_DENEGADO", "No tienes permisos para realizar esta acción", payload.sub);
   }
   return NextResponse.next();
 }

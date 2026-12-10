@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomInt } from "node:crypto";
 import { CLAVE_PERSONAL_DEMO, OTP_DEMO } from "@/lib/contracts/seed";
 
 // Verifica que ninguna ruta de personal quede abierta:
@@ -115,7 +116,11 @@ async function main() {
   // 4. Todas las APIs de personal/protegidas devuelven 401 sin sesión
   const apisProtegidas: [string, string][] = [
     ["GET", "/api/auth/me"],
+    ["POST", "/api/auth/renovar"],
     ["POST", "/api/auth/clave"],
+    ["GET", "/api/tramites/x1"],
+    ["GET", "/api/turnos/x1"],
+    ["GET", "/api/pagos/prevalidar?tramiteId=x1"],
     ["GET", "/api/auth/usuarios"],
     ["POST", "/api/auth/usuarios/p-rtv1/revocar"],
     ["POST", "/api/rtv/checkin"],
@@ -128,6 +133,8 @@ async function main() {
     ["POST", "/api/excepciones/e1/revisar"],
     ["POST", "/api/registro/cierre"],
     ["GET", "/api/registro/historico/PDA-1005"],
+    ["GET", "/api/registro/documento/m1"],
+    ["GET", "/api/registro/matriculas/PDA-1005"],
     ["POST", "/api/integracion/legado"],
     ["POST", "/api/integracion/procesar"],
     ["GET", "/api/integracion/outbox"],
@@ -191,6 +198,8 @@ async function main() {
     ["POST", "/api/registro/cierre", cAuditor],
     ["GET", "/api/registro/historico/PDA-1005", cCiudadano],
     ["GET", "/api/registro/historico/PDA-1005", cRtv],
+    ["GET", "/api/registro/documento/m1", cRtv],
+    ["GET", "/api/registro/matriculas/PDA-1005", cRtv],
     ["POST", "/api/integracion/legado", cCiudadano],
     ["POST", "/api/integracion/legado", cVentanilla],
     ["POST", "/api/integracion/legado", cAuditor],
@@ -370,8 +379,58 @@ async function main() {
     `Una ráfaga de 6 /api/auth/verify fallidos desde la misma IP debe devolver 429 (dio ${estadosVerify.join(", ")})`,
   );
 
+  // 10. P2.1: renovación de sesión. Recién abierta todavía no toca: 200 con el mismo vencimiento
+  //     y sin cookie nueva. Una sesión cerrada no se renueva.
+  const yo = await llamar("GET", "/api/auth/me", cCiudadano);
+  const renovar = await fetch(`${BASE_URL}/api/auth/renovar`, { method: "POST", headers: { Cookie: cCiudadano } });
+  assert.equal(renovar.status, 200, `POST /api/auth/renovar con sesión debe devolver 200 (dio ${renovar.status})`);
+  assert.equal(renovar.headers.get("set-cookie"), null, "Una sesión recién abierta no se renueva todavía");
+  const renovada = (await renovar.json()) as { expiraEn?: string };
+  assert.equal(renovada.expiraEn, (yo.json as { expiraEn?: string }).expiraEn, "Sin renovar, el vencimiento no cambia");
+  await llamar("POST", "/api/auth/logout", cCiudadano);
+  const trasSalir = await llamar("POST", "/api/auth/renovar", cCiudadano);
+  assert.equal(trasSalir.status, 401, `Una sesión cerrada no se renueva (dio ${trasSalir.status})`);
+
+  // 11. P2.1: los 401/403 del proxy quedan en la bitácora agrupados por origen: 20 rutas
+  //     distintas pedidas desde una misma IP (escaneo con diccionario) dejan un solo evento,
+  //     y la IP solo aparece como referencia de la bóveda, nunca en claro.
+  const letras = (n: number) => [...String(n)].map((d) => "abcdefghij"[Number(d)]).join("");
+  // Solo letras: un segmento con dígitos lo normaliza el agrupador a ":id".
+  const token = Array.from({ length: 8 }, () => String.fromCodePoint(97 + randomInt(26))).join("");
+  const ipEscaneo = `198.51.100.${randomInt(100, 200)}`;
+  // /api/auth/me sin sesión (lo llama el cliente en cada página) no se registra: si lo hiciera,
+  // abriría la ventana de esta IP y las rutas del escaneo ya no dejarían su evento.
+  const yoAnonimo = await fetch(`${BASE_URL}/api/auth/me`, { headers: { "x-forwarded-for": ipEscaneo } });
+  assert.equal(yoAnonimo.status, 401, "/api/auth/me sin sesión sigue devolviendo 401");
+  const respuestasEscaneo = await Promise.all(
+    Array.from({ length: 20 }, (_, i) =>
+      fetch(`${BASE_URL}/api/escaneo-${token}-${letras(i)}`, { headers: { "x-forwarded-for": ipEscaneo } }),
+    ),
+  );
+  assert.deepEqual(
+    respuestasEscaneo.map((r) => r.status),
+    new Array(20).fill(401),
+    "Un escaneo sin sesión debe recibir 401 en todas las rutas",
+  );
+  type EventoBitacora = { tipo: string; datos: { ruta?: string; _boveda?: { ip?: string } } };
+  // El evento se escribe sin esperar a la respuesta: se consulta hasta que aparezca (5 s como máximo).
+  const eventosDelEscaneo = async (intentosRestantes: number): Promise<EventoBitacora[]> => {
+    const lista = await llamar("GET", "/api/auditoria/eventos", cAuditor);
+    const encontrados = (lista.json as EventoBitacora[]).filter((e) =>
+      e.datos?.ruta?.startsWith(`/api/escaneo-${token}`),
+    );
+    if (encontrados.length > 0 || intentosRestantes <= 1) return encontrados;
+    await new Promise((r) => setTimeout(r, 250));
+    return eventosDelEscaneo(intentosRestantes - 1);
+  };
+  const delEscaneo = await eventosDelEscaneo(20);
+  assert.equal(delEscaneo.length, 1, `20 rechazos de un origen deben dejar 1 evento (hay ${delEscaneo.length})`);
+  assert.equal(delEscaneo[0].tipo, "acceso.denegado");
+  assert.match(String(delEscaneo[0].datos._boveda?.ip), /^[0-9a-f]{64}$/, "La IP debe quedar como referencia de la bóveda");
+  assert.ok(!JSON.stringify(delEscaneo[0]).includes(ipEscaneo), "La IP no debe aparecer en claro en la bitácora");
+
   console.log(
-    `OK: ${paginasPersonal.length} páginas /staff, ${apisProtegidas.length} APIs sin sesión (401), ${casos403.length} pruebas RBAC (403), /interno (404), E10 + auditor 24 h, contención de usuario, cambio de clave y antifraude OTP/verify (429) verificados.`,
+    `OK: ${paginasPersonal.length} páginas /staff, ${apisProtegidas.length} APIs sin sesión (401), ${casos403.length} pruebas RBAC (403), /interno (404), E10 + auditor 24 h, contención de usuario, cambio de clave, antifraude OTP/verify (429), renovación de sesión y bitácora agrupada de 401/403 verificados.`,
   );
 }
 
