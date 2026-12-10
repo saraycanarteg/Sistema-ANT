@@ -1,3 +1,5 @@
+import { FUENTES, obligacionesDemo } from "@/lib/externos/fixtures";
+import type { Fuente } from "@/lib/contracts";
 import { ErrorApi } from "@/lib/api/cliente";
 import {
   CrearTramite,
@@ -33,6 +35,11 @@ import { CIUDADANOS, CLAVE_PERSONAL_DEMO, OTP_DEMO, PERSONAL, VEHICULOS } from "
 
 // Dueña: Saray. Backend falso en el navegador con las mismas formas que la API real.
 // Se activa con NEXT_PUBLIC_USE_MOCKS (todo o por módulo). El estado vive en localStorage.
+type ConfigFuente = {
+  fuente: Fuente;
+  caida: boolean;
+  latenciaMs: number;
+};
 
 interface Estado {
   sesion: Sesion | null;
@@ -44,6 +51,8 @@ interface Estado {
   intentosSri: Record<string, number>;
   legadoCaido: boolean;
   espera: number;
+  fuentes: ConfigFuente[];
+prevalidaciones: Record<string, Prevalidacion>;
 }
 
 const CLAVE = "ant-mocks-v1";
@@ -57,6 +66,12 @@ const vacio = (): Estado => ({
   intentosSri: {},
   legadoCaido: false,
   espera: 0,
+  fuentes: FUENTES.map((fuente) => ({
+  fuente,
+  caida: false,
+  latenciaMs: 100,
+})),
+prevalidaciones: {},
 });
 
 function cargar(): Estado {
@@ -138,69 +153,130 @@ function calendario(placa: string): Calendario {
   };
 }
 
-function itemsDe(e: Estado, placa: string): ItemPrevalidacion[] {
-  const v = vehiculo(placa);
-  const municipio = MUNICIPIOS[v?.municipioId ?? "quito"];
+function itemsDe(
+  e: Estado,
+  placa: string
+): ItemPrevalidacion[] {
+  const v =
+    vehiculo(placa) ??
+    falla(
+      "RECURSO_NO_ENCONTRADO",
+      "Vehículo no encontrado"
+    );
+
+  const obligaciones = obligacionesDemo(v);
   const items: ItemPrevalidacion[] = [];
 
-  const intentos = (e.intentosSri[placa] = (e.intentosSri[placa] ?? 0) + 1);
-  if (placa === "PDE-5005" && intentos <= 2) {
-    items.push({
-      concepto: "impuesto",
-      fuente: "SRI",
-      estado: "sin_respuesta",
-      valorUsd: 0,
-      detalle: "El SRI no respondió a tiempo",
-      entidad: "SRI",
-      siguientePaso: "Volvemos a consultar cada 10 segundos. No necesitas hacer nada.",
-    });
-  } else {
-    items.push({ concepto: "impuesto", fuente: "SRI", estado: "pendiente", valorUsd: 118.4, detalle: "Impuesto vehicular y matrícula 2026", entidad: "SRI" });
+  for (const fuente of FUENTES) {
+    const config = e.fuentes.find(
+      (f) => f.fuente === fuente
+    );
+
+    const datos = obligaciones.filter(
+      (i) => i.fuente === fuente
+    );
+
+    if (config?.caida || (config?.latenciaMs ?? 0) >= 2000) {
+      const base = datos[0];
+
+      if (base) {
+        items.push({
+          ...base,
+          estado: "sin_respuesta",
+          valorUsd: 0,
+          detalle: `${fuente} no respondió a tiempo`,
+          siguientePaso:
+            "Volvemos a consultar cada 10 segundos.",
+        });
+      }
+
+      continue;
+    }
+
+    items.push(...datos);
   }
-  items.push({ concepto: "sppat", fuente: "SRI", estado: "pendiente", valorUsd: 19, detalle: "Tasa SPPAT", entidad: "SRI" });
-  if (placa === "PDD-4008") {
-    items.push({ concepto: "tasa_prefectura", fuente: "PREFECTURA", estado: "pendiente", valorUsd: 12, detalle: "Tasa de vialidad provincial", entidad: "Prefectura de Pichincha" });
-  }
-  if (!v?.exento) {
-    items.push({ concepto: "tasa_rtv", fuente: "CRTV", estado: "pendiente", valorUsd: 28.5, detalle: "Tasa de revisión técnica vehicular", entidad: municipio.entidadTransito });
-  } else {
-    items.push({ concepto: "rtv_vigente", fuente: "CRTV", estado: "ok", valorUsd: 0, detalle: "Vehículo nuevo: exento de RTV este año", entidad: municipio.entidadTransito });
-  }
-  if (placa === "PDB-2003") {
-    items.push({ concepto: "multa", fuente: "ANT", estado: "pendiente", valorUsd: 45, detalle: "Citación por exceso de velocidad (simulada)", entidad: "ANT" });
-  } else {
-    items.push({ concepto: "multa", fuente: "ANT", estado: "ok", valorUsd: 0, detalle: "Sin multas de tránsito", entidad: "ANT" });
-  }
+
   const cal = calendario(placa);
+
   if (cal.multaRezagoUsd > 0) {
-    items.push({ concepto: "multa", fuente: "MUNICIPIO", estado: "pendiente", valorUsd: cal.multaRezagoUsd, detalle: "Matriculación fuera del mes asignado", entidad: municipio.entidadTransito });
-  }
-  if (placa === "PDC-3007") {
     items.push({
-      concepto: "bloqueo",
-      fuente: "ANT",
+      concepto: "multa",
+      fuente: "MUNICIPIO",
       estado: "pendiente",
-      valorUsd: 0,
-      detalle: "Bloqueo por orden judicial (simulado)",
-      entidad: "ANT · Dirección de Títulos Habilitantes",
-      siguientePaso: "Presenta el oficio de levantamiento en la ANT. Cuando lo registren, vuelve a consultar.",
+      valorUsd: cal.multaRezagoUsd,
+      detalle: "Multa por calendarización (demo)",
+      entidad: MUNICIPIOS[v.municipioId].entidadTransito,
     });
-  } else {
-    items.push({ concepto: "bloqueo", fuente: "ANT", estado: "ok", valorUsd: 0, detalle: "Sin bloqueos", entidad: "ANT" });
   }
+
   return items;
 }
-
-function prevalidar(e: Estado, tramiteId: string): Prevalidacion {
+function prevalidar(
+  e: Estado,
+  tramiteId: string
+): Prevalidacion {
   const t = tramiteDe(e, tramiteId);
-  const items = itemsDe(e, t.placa);
-  const hayBloqueo = items.some((i) => i.concepto === "bloqueo" && i.estado === "pendiente");
-  const haySinRespuesta = items.some((i) => i.estado === "sin_respuesta");
-  if (t.estado === "iniciado" || t.estado === "prevalidacion_pendiente") {
-    mover(t, hayBloqueo ? "bloqueado" : haySinRespuesta ? "prevalidacion_pendiente" : "prevalidado");
+  const anterior = e.prevalidaciones[tramiteId];
+
+  if (
+    anterior &&
+    t.estado !== "iniciado" &&
+    t.estado !== "prevalidacion_pendiente"
+  ) {
+    return anterior;
   }
-  const total = items.filter((i) => i.estado === "pendiente").reduce((s, i) => s + i.valorUsd, 0);
-  return {
+
+  let items = itemsDe(e, t.placa);
+
+  if (
+    anterior &&
+    t.estado === "prevalidacion_pendiente"
+  ) {
+    const pendientes = new Set(
+      anterior.items
+        .filter((i) => i.estado === "sin_respuesta")
+        .map((i) => i.fuente)
+    );
+
+    items = [
+      ...anterior.items.filter(
+        (i) => !pendientes.has(i.fuente)
+      ),
+      ...items.filter(
+        (i) => pendientes.has(i.fuente)
+      ),
+    ];
+  }
+
+  const hayBloqueo = items.some(
+    (i) =>
+      i.concepto === "bloqueo" &&
+      i.estado === "pendiente"
+  );
+
+  const haySinRespuesta = items.some(
+    (i) => i.estado === "sin_respuesta"
+  );
+
+  if (
+    t.estado === "iniciado" ||
+    t.estado === "prevalidacion_pendiente"
+  ) {
+    mover(
+      t,
+      hayBloqueo
+        ? "bloqueado"
+        : haySinRespuesta
+          ? "prevalidacion_pendiente"
+          : "prevalidado"
+    );
+  }
+
+  const total = items
+    .filter((i) => i.estado === "pendiente")
+    .reduce((s, i) => s + i.valorUsd, 0);
+
+  const resultado: Prevalidacion = {
     tramiteId,
     items,
     totalUsd: Math.round(total * 100) / 100,
@@ -209,6 +285,10 @@ function prevalidar(e: Estado, tramiteId: string): Prevalidacion {
     requiereRtv: !vehiculo(t.placa)?.exento,
     consultadoEn: ahora(),
   };
+
+  e.prevalidaciones[tramiteId] = resultado;
+
+  return resultado;
 }
 
 function slots(e: Estado, sedeId: string, fecha: string, servicio: Servicio): Slot[] {
@@ -267,6 +347,7 @@ const RUTAS: [string, RegExp, Manejador][] = [
     e.pendienteOtp = "cedula" in c ? c.cedula : c.usuario;
     return { destino: "09•••••321", expiraEn: new Date(Date.now() + 5 * 60_000).toISOString() };
   }],
+  
   ["POST", /^\/api\/auth\/verify$/, (e, _m, cuerpo) => {
     const c = VerificarOtp.parse(cuerpo);
     if (e.pendienteOtp !== c.identificador) falla("OTP_INVALIDO", "Primero solicita el código");
@@ -290,6 +371,74 @@ const RUTAS: [string, RegExp, Manejador][] = [
     };
     return e.sesion;
   }],
+  ["GET", /^\/api\/pagos\/dia$/, (e, _m, _c, url) => {
+  const s = exigirSesion(e);
+
+  if (
+    !s.roles.includes("supervisor") &&
+    !s.roles.includes("auditor")
+  ) {
+    falla("ACCESO_DENEGADO", "No tienes permisos");
+  }
+
+  const fecha =
+    url.searchParams.get("fecha") ?? fechaISO(hoy());
+
+  const recibos = e.recibos.filter(
+    (r) => fechaISO(new Date(r.pagadoEn)) === fecha
+  );
+
+  return {
+    fecha,
+    totalUsd:
+      Math.round(
+        recibos.reduce((s, r) => s + r.totalUsd, 0) * 100
+      ) / 100,
+    cantidad: recibos.length,
+    recibos,
+    fuentes: e.fuentes,
+  };
+}],
+["POST", /^\/api\/pagos\/fuentes$/, (e, _m, cuerpo) => {
+  const s = exigirSesion(e);
+
+  if (!s.roles.includes("supervisor")) {
+    falla("ACCESO_DENEGADO", "Solo el supervisor puede configurar fuentes");
+  }
+
+  const config = cuerpo as Partial<ConfigFuente>;
+
+  const fuente = e.fuentes.find(
+    (f) => f.fuente === config.fuente
+  );
+
+  if (!fuente) {
+    falla("VALIDACION_INVALIDA", "Fuente inválida");
+  }
+
+  if (typeof config.caida !== "boolean") {
+    falla("VALIDACION_INVALIDA", "Estado inválido");
+  }
+
+  if (
+    config.latenciaMs !== undefined &&
+    (
+      !Number.isInteger(config.latenciaMs) ||
+      config.latenciaMs < 0 ||
+      config.latenciaMs > 30000
+    )
+  ) {
+    falla("VALIDACION_INVALIDA", "Latencia inválida");
+  }
+
+  fuente.caida = config.caida;
+
+  if (config.latenciaMs !== undefined) {
+    fuente.latenciaMs = config.latenciaMs;
+  }
+
+  return fuente;
+}],
   ["GET", /^\/api\/auth\/me$/, (e) => exigirSesion(e)],
   ["POST", /^\/api\/auth\/logout$/, (e) => {
     e.sesion = null;
