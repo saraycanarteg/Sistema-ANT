@@ -34,6 +34,8 @@ export const api = {
     verificar: (c: VerificarOtp) => pedir<Sesion>("POST", "/api/auth/verify", c),
     yo: () => pedir<Sesion>("GET", "/api/auth/me"),
     salir: () => pedir<{ ok: true }>("POST", "/api/auth/logout"),
+    // Personal con clave sembrada: la cambia y recibe una sesión nueva (cierra las demás).
+    cambiarClave: (c: { claveActual: string; claveNueva: string }) => pedir<Sesion>("POST", "/api/auth/clave", c),
   },
   tramites: {
     crear: (c: CrearTramite) => pedir<Tramite>("POST", "/api/tramites", c),
