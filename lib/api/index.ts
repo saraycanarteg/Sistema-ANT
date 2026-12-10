@@ -36,6 +36,8 @@ export const api = {
     salir: () => pedir<{ ok: true }>("POST", "/api/auth/logout"),
     // Personal con clave sembrada: la cambia y recibe una sesión nueva (cierra las demás).
     cambiarClave: (c: { claveActual: string; claveNueva: string }) => pedir<Sesion>("POST", "/api/auth/clave", c),
+    // Renueva el token en la segunda mitad de su vida; antes devuelve la misma sesión.
+    renovar: () => pedir<Sesion>("POST", "/api/auth/renovar"),
   },
   tramites: {
     crear: (c: CrearTramite) => pedir<Tramite>("POST", "/api/tramites", c),

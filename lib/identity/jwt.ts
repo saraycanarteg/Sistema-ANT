@@ -5,7 +5,7 @@ export const SESSION_COOKIE_NAME = "ant_session";
 // Vida del token. Mientras se usa, el cliente lo renueva con POST /api/auth/renovar; sin
 // identidad no hay renovación, así que en modo degradado una sesión revocada sirve como
 // máximo este tiempo (P2.1 del plan de seguridad).
-export const SESSION_TTL_SECONDS = 30 * 60;
+export const SESSION_TTL_SECONDS = 10 * 60;
 // Tope de una sesión aunque se renueve: una jornada. Después hay que ingresar otra vez.
 export const SESION_DURACION_MAXIMA_SECONDS = 8 * 60 * 60;
 export const MENSAJE_CAMBIO_CLAVE = "Debes cambiar tu contraseña antes de continuar";

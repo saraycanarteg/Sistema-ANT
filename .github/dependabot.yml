@@ -1,6 +1,7 @@
 version: 2
 updates:
-  - package-ecosystem: pnpm
+  # pnpm usa el ecosistema "npm" de Dependabot (lee pnpm-lock.yaml); "pnpm" no es un valor válido.
+  - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
