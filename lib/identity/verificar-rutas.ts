@@ -115,7 +115,11 @@ async function main() {
   // 4. Todas las APIs de personal/protegidas devuelven 401 sin sesión
   const apisProtegidas: [string, string][] = [
     ["GET", "/api/auth/me"],
+    ["POST", "/api/auth/renovar"],
     ["POST", "/api/auth/clave"],
+    ["GET", "/api/tramites/x1"],
+    ["GET", "/api/turnos/x1"],
+    ["GET", "/api/pagos/prevalidar?tramiteId=x1"],
     ["GET", "/api/auth/usuarios"],
     ["POST", "/api/auth/usuarios/p-rtv1/revocar"],
     ["POST", "/api/rtv/checkin"],
@@ -370,8 +374,20 @@ async function main() {
     `Una ráfaga de 6 /api/auth/verify fallidos desde la misma IP debe devolver 429 (dio ${estadosVerify.join(", ")})`,
   );
 
+  // 10. P2.1: renovación de sesión. Recién abierta todavía no toca: 200 con el mismo vencimiento
+  //     y sin cookie nueva. Una sesión cerrada no se renueva.
+  const yo = await llamar("GET", "/api/auth/me", cCiudadano);
+  const renovar = await fetch(`${BASE_URL}/api/auth/renovar`, { method: "POST", headers: { Cookie: cCiudadano } });
+  assert.equal(renovar.status, 200, `POST /api/auth/renovar con sesión debe devolver 200 (dio ${renovar.status})`);
+  assert.equal(renovar.headers.get("set-cookie"), null, "Una sesión recién abierta no se renueva todavía");
+  const renovada = (await renovar.json()) as { expiraEn?: string };
+  assert.equal(renovada.expiraEn, (yo.json as { expiraEn?: string }).expiraEn, "Sin renovar, el vencimiento no cambia");
+  await llamar("POST", "/api/auth/logout", cCiudadano);
+  const trasSalir = await llamar("POST", "/api/auth/renovar", cCiudadano);
+  assert.equal(trasSalir.status, 401, `Una sesión cerrada no se renueva (dio ${trasSalir.status})`);
+
   console.log(
-    `OK: ${paginasPersonal.length} páginas /staff, ${apisProtegidas.length} APIs sin sesión (401), ${casos403.length} pruebas RBAC (403), /interno (404), E10 + auditor 24 h, contención de usuario, cambio de clave y antifraude OTP/verify (429) verificados.`,
+    `OK: ${paginasPersonal.length} páginas /staff, ${apisProtegidas.length} APIs sin sesión (401), ${casos403.length} pruebas RBAC (403), /interno (404), E10 + auditor 24 h, contención de usuario, cambio de clave, antifraude OTP/verify (429) y renovación de sesión verificados.`,
   );
 }
 
